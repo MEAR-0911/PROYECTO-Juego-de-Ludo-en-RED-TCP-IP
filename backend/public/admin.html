@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ludo LAN — Consola de Administrador (Server0)</title>
+  <link rel="stylesheet" href="./ludo-shared.css" />
+  <style>
+    .admin-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .admin-grid { grid-template-columns: 1fr; }
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+    .form-grid input, .form-grid select { width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>Ludo en Red (TCP/IP) — Consola de Administrador</h1>
+      <div class="subtitle">Gestión de usuarios (ingresar/borrar) y control de partida (iniciar/detener/reiniciar)</div>
+    </div>
+    <div class="row">
+      <a class="nav-link" href="./client.html">Ir a Cliente Jugador</a>
+      <a class="nav-link" href="./index.html">Simulador 3-Jugadores</a>
+      <span id="healthBadge" class="badge">Sin verificar</span>
+      <span id="socketBadge" class="badge">Monitor Socket: OFF</span>
+    </div>
+  </div>
+
+  <!-- 1. Login de Administrador -->
+  <div class="card" id="loginCard">
+    <h2>1. Acceso de Administrador</h2>
+    <div class="row" style="margin-bottom: 10px; align-items: flex-end;">
+      <div style="flex: 1; min-width: 240px;">
+        <label for="serverUrl">Dirección del Servidor</label>
+        <input id="serverUrl" type="text" style="width: 100%;" placeholder="http://localhost:3000" />
+      </div>
+      <button id="btnPing">Probar Conexión (/api/health)</button>
+    </div>
+    <form id="adminLoginForm" class="row" style="align-items: flex-end;">
+      <div>
+        <label for="adminLogin">Login Admin</label>
+        <input id="adminLogin" type="text" value="admin" required />
+      </div>
+      <div>
+        <label for="adminClave">Clave Admin</label>
+        <input id="adminClave" type="password" value="admin123" required />
+      </div>
+      <button type="submit" class="primary">Iniciar Sesión Admin</button>
+    </form>
+  </div>
+
+  <!-- 2. Panel Principal de Administración -->
+  <div id="adminPanel" class="hidden">
+    <!-- Control de Partida -->
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+        <div class="row">
+          <h2 style="margin: 0;">Control de Partida</h2>
+          <span id="statusBadge" class="badge accent">WAITING</span>
+          <span id="turnBadge" class="badge">Turno: -</span>
+          <span id="diceBadge" class="badge">Dado: -</span>
+        </div>
+        <div class="row">
+          <button id="btnStart" class="success">▶ Iniciar Partida</button>
+          <button id="btnStop" class="danger">■ Detener Partida</button>
+          <button id="btnResetKeep">↺ Reiniciar (Mantener Jugadores)</button>
+          <button id="btnResetClear">↺ Reiniciar (Vaciar Sala)</button>
+          <button id="btnLogout">Cerrar Sesión</button>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Jugador en Sala</th><th>Nombre</th><th>Color</th><th>Socket</th><th>Meta</th><th>Capturas</th></tr>
+        </thead>
+        <tbody id="roomPlayersBody">
+          <tr><td colspan="6" style="color:var(--muted);">Esperando jugadores (mínimo 2, máximo 4)...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="admin-grid">
+      <!-- Columna Izquierda: Gestión de Usuarios + Historial -->
+      <div class="col">
+        <div class="card">
+          <h2>Ingresar Nuevo Usuario</h2>
+          <form id="createUserForm" class="form-grid">
+            <div>
+              <label for="uNombre">Nombre</label>
+              <input id="uNombre" type="text" placeholder="Ana" required />
+            </div>
+            <div>
+              <label for="uApellido">Apellido</label>
+              <input id="uApellido" type="text" placeholder="Gómez" required />
+            </div>
+            <div>
+              <label for="uLogin">Login (min 3)</label>
+              <input id="uLogin" type="text" placeholder="anag" minlength="3" required />
+            </div>
+            <div>
+              <label for="uClave">Clave (min 4)</label>
+              <input id="uClave" type="password" placeholder="1234" minlength="4" required />
+            </div>
+            <div>
+              <label for="uRol">Rol</label>
+              <select id="uRol">
+                <option value="player">player</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
+            <div>
+              <button type="submit" class="primary" style="width: 100%;">+ Crear Usuario</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+            <h2 style="margin: 0;">Usuarios Registrados</h2>
+            <button id="btnRefreshUsers" class="small">Actualizar Lista</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Login</th><th>Nombre Completo</th><th>Rol</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="usersBody">
+              <tr><td colspan="4" style="color:var(--muted);">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+            <h2 style="margin: 0;">Historial de Partidas</h2>
+            <button id="btnRefreshHistory" class="small">Actualizar</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Estado</th><th>Ganador</th><th>Turnos</th><th>Fin</th></tr>
+            </thead>
+            <tbody id="matchesBody">
+              <tr><td colspan="4" style="color:var(--muted);">Sin partidas registradas</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Tablero en Vivo + Log -->
+      <div class="col">
+        <div class="card">
+          <h2>Tablero en Tiempo Real (Monitor)</h2>
+          <div class="board-wrap">
+            <div class="ludo-board" id="adminBoard"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
+            <h2 style="margin: 0;">Registro del Servidor / Red</h2>
+            <button id="btnClearLog" class="small">Limpiar</button>
+          </div>
+          <div class="log-box" id="logBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="./ludo-shared.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const state = {
+      token: null,
+      adminUser: null,
+      socket: null,
+      gameState: null
+    };
+
+    $('serverUrl').value = window.location.protocol === 'file:'
+      ? 'http://localhost:3000'
+      : window.location.origin;
+
+    function getBaseUrl() {
+      return $('serverUrl').value.trim().replace(/\/+$/, '');
+    }
+
+    function log(msg, type = 'info') {
+      const box = $('logBox');
+      const div = document.createElement('div');
+      div.className = `log-line log-${type}`;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function api(method, endpoint, body) {
+      try {
+        const res = await fetch(`${getBaseUrl()}${endpoint}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(state.token ? { Authorization: `Bearer ${state.token}` } : {})
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          log(`REST ${method} ${endpoint} -> ${res.status} (${json?.error?.code}): ${json?.error?.message}`, 'err');
+        } else {
+          log(`REST ${method} ${endpoint} -> ${res.status} OK`, 'ok');
+        }
+        return { ok: res.ok, status: res.status, json };
+      } catch (err) {
+        log(`REST ${method} ${endpoint} ERROR DE RED: ${err.message}`, 'err');
+        return { ok: false, status: 0, json: null };
+      }
+    }
+
+    async function testHealth() {
+      const t0 = performance.now();
+      const res = await api('GET', '/api/health');
+      const ms = Math.round(performance.now() - t0);
+      if (res.ok && res.json?.ok) {
+        $('healthBadge').textContent = `Servidor OK (${ms} ms)`;
+        $('healthBadge').className = 'badge green';
+      } else {
+        $('healthBadge').textContent = 'Servidor Inaccesible';
+        $('healthBadge').className = 'badge red';
+      }
+    }
+
+    function connectMonitorSocket() {
+      if (typeof io !== 'function') return;
+      if (state.socket) state.socket.disconnect();
+
+      const socket = io(getBaseUrl(), { auth: { token: state.token } });
+      state.socket = socket;
+
+      socket.on('connect', () => {
+        $('socketBadge').textContent = 'Monitor Socket: ON';
+        $('socketBadge').className = 'badge green';
+        log(`Monitor Socket conectado (${socket.id})`, 'ok');
+      });
+
+      socket.on('disconnect', () => {
+        $('socketBadge').textContent = 'Monitor Socket: OFF';
+        $('socketBadge').className = 'badge red';
+      });
+
+      socket.on('game:state', (gs) => {
+        state.gameState = gs;
+        renderGame();
+      });
+
+      socket.on('game:started', () => log('BROADCAST game:started', 'evt'));
+      socket.on('game:diceRolled', (ev) => log(`DADO [${ev.login}] -> ${ev.diceValue}`, 'evt'));
+      socket.on('game:tokenMoved', (ev) => log(`MOV [${ev.login}] Ficha #${ev.tokenId} -> ${ev.to.zone}(${ev.to.progress})`, 'evt'));
+      socket.on('game:finished', (ev) => {
+        log(`PARTIDA FINALIZADA — Ganador: ${ev.winner?.login}`, 'ok');
+        loadMatches();
+      });
+      socket.on('game:stopped', () => {
+        log('PARTIDA DETENIDA', 'info');
+        loadMatches();
+      });
+    }
+
+    async function loadUsers() {
+      const res = await api('GET', '/api/users');
+      if (!res.ok) return;
+      const users = res.json.data.users || [];
+      const tbody = $('usersBody');
+      if (!users.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">Sin usuarios</td></tr>';
+        return;
+      }
+      tbody.innerHTML = users.map((u) => `
+        <tr>
+          <td><strong>${u.login}</strong></td>
+          <td>${u.nombre} ${u.apellido}</td>
+          <td><span class="badge ${u.rol === 'admin' ? 'accent' : ''}">${u.rol}</span></td>
+          <td>
+            ${u.id === state.adminUser?.id
+              ? '<span class="subtitle">(Actual)</span>'
+              : `<button class="danger small" data-del="${u.id}" data-login="${u.login}">Borrar</button>`}
+          </td>
+        </tr>`).join('');
+
+      tbody.querySelectorAll('button[data-del]').forEach((btn) => {
+        btn.onclick = async () => {
+          const delRes = await api('DELETE', `/api/users/${btn.dataset.del}`);
+          if (delRes.ok) loadUsers();
+        };
+      });
+    }
+
+    async function loadMatches() {
+      const res = await api('GET', '/api/scores/matches?limit=10');
+      if (!res.ok) return;
+      const matches = res.json.data.matches || [];
+      const tbody = $('matchesBody');
+      if (!matches.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">Sin partidas registradas</td></tr>';
+        return;
+      }
+      tbody.innerHTML = matches.map((m) => `
+        <tr>
+          <td><span class="badge ${m.status === 'finished' ? 'green' : 'red'}">${m.status}</span></td>
+          <td>${m.winner ? `${m.winner.login} (${m.winner.color})` : '-'}</td>
+          <td>${m.totalTurns ?? 0}</td>
+          <td>${m.endedAt ? new Date(m.endedAt).toLocaleTimeString() : '-'}</td>
+        </tr>`).join('');
+    }
+
+    function renderGame() {
+      const gs = state.gameState;
+      $('statusBadge').textContent = gs ? gs.status.toUpperCase() : 'WAITING';
+      $('turnBadge').textContent = gs?.currentTurn
+        ? `Turno: ${gs.currentTurn.login} (${gs.currentTurn.phase})`
+        : 'Turno: -';
+      $('diceBadge').textContent = `Dado: ${gs?.lastDiceValue ?? '-'}`;
+
+      const players = gs?.players || [];
+      const tbody = $('roomPlayersBody');
+      if (!players.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">Esperando jugadores (mínimo 2, máximo 4)...</td></tr>';
+      } else {
+        tbody.innerHTML = players.map((p) => `
+          <tr>
+            <td><strong>${p.login}</strong></td>
+            <td>${p.nombre || ''} ${p.apellido || ''}</td>
+            <td><span class="badge ${p.color}">${p.color}</span></td>
+            <td><span class="badge ${p.connected ? 'green' : 'red'}">${p.connected ? 'ON' : 'OFF'}</span></td>
+            <td>${p.tokensFinished}/4</td>
+            <td>${p.captures}</td>
+          </tr>`).join('');
+      }
+
+      window.LudoBoard.render($('adminBoard'), gs);
+    }
+
+    // Bindings
+    $('btnPing').onclick = testHealth;
+
+    $('adminLoginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await api('POST', '/api/auth/login', {
+        login: $('adminLogin').value.trim(),
+        clave: $('adminClave').value
+      });
+      if (!res.ok) return;
+      if (res.json.data.user.rol !== 'admin') {
+        log('Esta cuenta no tiene rol de administrador.', 'err');
+        return;
+      }
+      state.token = res.json.data.token;
+      state.adminUser = res.json.data.user;
+      $('loginCard').classList.add('hidden');
+      $('adminPanel').classList.remove('hidden');
+
+      connectMonitorSocket();
+      await Promise.all([loadUsers(), loadMatches()]);
+      const stRes = await api('GET', '/api/game/state');
+      if (stRes.ok) {
+        state.gameState = stRes.json.data.state;
+        renderGame();
+      }
+    };
+
+    $('createUserForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await api('POST', '/api/users', {
+        nombre: $('uNombre').value.trim(),
+        apellido: $('uApellido').value.trim(),
+        login: $('uLogin').value.trim(),
+        clave: $('uClave').value,
+        rol: $('uRol').value
+      });
+      if (res.ok) {
+        $('createUserForm').reset();
+        loadUsers();
+      }
+    };
+
+    $('btnStart').onclick = async () => {
+      const res = await api('POST', '/api/game/start');
+      if (res.ok) { state.gameState = res.json.data.state; renderGame(); }
+    };
+    $('btnStop').onclick = async () => {
+      const res = await api('POST', '/api/game/stop', {
+        saveScore: true,
+        reason: 'Detenida desde Consola de Administrador'
+      });
+      if (res.ok) { state.gameState = res.json.data.state; renderGame(); loadMatches(); }
+    };
+    $('btnResetKeep').onclick = async () => {
+      const res = await api('POST', '/api/game/reset', { keepPlayers: true });
+      if (res.ok) { state.gameState = res.json.data.state; renderGame(); }
+    };
+    $('btnResetClear').onclick = async () => {
+      const res = await api('POST', '/api/game/reset', { keepPlayers: false });
+      if (res.ok) { state.gameState = res.json.data.state; renderGame(); }
+    };
+
+    $('btnRefreshUsers').onclick = loadUsers;
+    $('btnRefreshHistory').onclick = loadMatches;
+    $('btnClearLog').onclick = () => { $('logBox').innerHTML = ''; };
+    $('btnLogout').onclick = () => {
+      if (state.socket) state.socket.disconnect();
+      state.token = null;
+      state.adminUser = null;
+      $('adminPanel').classList.add('hidden');
+      $('loginCard').classList.remove('hidden');
+    };
+
+    testHealth();
+  </script>
+</body>
+</html>

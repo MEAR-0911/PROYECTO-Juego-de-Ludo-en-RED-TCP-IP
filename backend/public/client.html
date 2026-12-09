@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ludo LAN — Cliente Jugador</title>
+  <link rel="stylesheet" href="./ludo-shared.css" />
+  <style>
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 560px) 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    .turn-banner {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .turn-banner.my-turn {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .move-btns {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .move-btn.valid {
+      background: #14532d;
+      border-color: #22c55e;
+      color: #fff;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>Ludo en Red (TCP/IP) — Cliente Jugador</h1>
+      <div class="subtitle">Cliente individual para pruebas en LAN con Switch</div>
+    </div>
+    <div class="row">
+      <a class="nav-link" href="./admin.html">Ir a Consola Admin</a>
+      <a class="nav-link" href="./index.html">Simulador 3-Jugadores</a>
+      <span id="healthBadge" class="badge">Sin verificar</span>
+      <span id="socketBadge" class="badge">Socket: OFF</span>
+    </div>
+  </div>
+
+  <!-- 1. Conexión y Login -->
+  <div class="card" id="authCard">
+    <h2>1. Conexión al Servidor e Inicio de Sesión</h2>
+    <div class="row" style="margin-bottom: 10px; align-items: flex-end;">
+      <div style="flex: 1; min-width: 240px;">
+        <label for="serverUrl">Dirección del Servidor (IP LAN : Puerto)</label>
+        <input id="serverUrl" type="text" style="width: 100%;" placeholder="http://192.168.1.10:3000" />
+      </div>
+      <button id="btnPing">Probar Conexión (/api/health)</button>
+    </div>
+
+    <form id="loginForm" class="row" style="align-items: flex-end;">
+      <div>
+        <label for="loginInput">Login</label>
+        <input id="loginInput" type="text" placeholder="ej. jugador1" required />
+      </div>
+      <div>
+        <label for="claveInput">Clave</label>
+        <input id="claveInput" type="password" placeholder="••••••" required />
+      </div>
+      <button type="submit" class="primary">Iniciar Sesión y Conectar Socket</button>
+    </form>
+  </div>
+
+  <!-- 2. Sesión Activa + Juego -->
+  <div id="gameSection" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <div class="row">
+          <span>Sesión: <strong id="userLabel">-</strong></span>
+          <span id="myColorBadge" class="badge">Sin sala</span>
+          <span id="statusBadge" class="badge accent">WAITING</span>
+        </div>
+        <div class="row">
+          <select id="colorSelect" title="Color preferido">
+            <option value="red">Rojo (Red)</option>
+            <option value="blue">Azul (Blue)</option>
+            <option value="yellow">Amarillo (Yellow)</option>
+            <option value="green">Verde (Green)</option>
+          </select>
+          <button id="btnJoin" class="success">Unirse a Sala</button>
+          <button id="btnLeave" class="danger">Salir de Sala</button>
+          <button id="btnToggleSocket">Desconectar Socket</button>
+          <button id="btnSync">Sincronizar</button>
+          <button id="btnLogout">Cerrar Sesión</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- Tablero Visual -->
+      <div class="card">
+        <div class="turn-banner" id="turnBanner">
+          <div>
+            <div style="font-size: 12px; color: var(--muted);">Turno Actual</div>
+            <strong id="turnText">Esperando inicio de partida...</strong>
+          </div>
+          <div class="row">
+            <div class="dice-box" id="diceBox">-</div>
+            <button id="btnRoll" class="primary" disabled>Lanzar Dado</button>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <div class="ludo-board" id="ludoBoard"></div>
+        </div>
+      </div>
+
+      <!-- Panel Derecho: Fichas, Jugadores, Ranking, Log -->
+      <div class="col">
+        <div class="card">
+          <h2>Tus Fichas (Clic aquí o directo en el tablero)</h2>
+          <div class="move-btns" id="tokenButtons"></div>
+        </div>
+
+        <div class="card">
+          <h2>Jugadores en Sala</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Jugador</th>
+                <th>Color</th>
+                <th>Socket</th>
+                <th>Meta</th>
+                <th>Capturas</th>
+              </tr>
+            </thead>
+            <tbody id="playersTableBody">
+              <tr><td colspan="5" style="color:var(--muted);">Sin jugadores</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
+            <h2 style="margin:0;">Tabla de Posiciones</h2>
+            <button id="btnRefreshScores" class="small">Actualizar</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>#</th><th>Jugador</th><th>Partidas</th><th>Victorias</th><th>Puntaje</th></tr>
+            </thead>
+            <tbody id="leaderboardBody">
+              <tr><td colspan="5" style="color:var(--muted);">Sin registros</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 6px;">
+            <h2 style="margin:0;">Registro de Red (REST & Socket.IO)</h2>
+            <button id="btnClearLog" class="small">Limpiar</button>
+          </div>
+          <div class="log-box" id="logBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="./ludo-shared.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const app = {
+      serverUrl: window.location.protocol === 'file:' ? 'http://localhost:3000' : window.location.origin,
+      token: null,
+      user: null,
+      socket: null,
+      connected: false,
+      gameState: null
+    };
+
+    $('serverUrl').value = app.serverUrl;
+
+    function log(msg, type = 'info') {
+      const box = $('logBox');
+      const div = document.createElement('div');
+      div.className = `log-line log-${type}`;
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function getBaseUrl() {
+      return $('serverUrl').value.trim().replace(/\/+$/, '');
+    }
+
+    async function api(method, endpoint, body) {
+      const url = `${getBaseUrl()}${endpoint}`;
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(app.token ? { Authorization: `Bearer ${app.token}` } : {})
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          log(`REST ${method} ${endpoint} -> ${res.status} (${json?.error?.code}): ${json?.error?.message}`, 'err');
+        } else {
+          log(`REST ${method} ${endpoint} -> ${res.status} OK`, 'ok');
+        }
+        return { ok: res.ok, status: res.status, json };
+      } catch (err) {
+        log(`REST ${method} ${endpoint} ERROR DE RED: ${err.message}`, 'err');
+        return { ok: false, status: 0, json: { ok: false, error: { message: err.message } } };
+      }
+    }
+
+    async function testHealth() {
+      const t0 = performance.now();
+      const res = await api('GET', '/api/health');
+      const ms = Math.round(performance.now() - t0);
+      if (res.ok && res.json?.ok) {
+        $('healthBadge').textContent = `Servidor OK (${ms} ms)`;
+        $('healthBadge').className = 'badge green';
+      } else {
+        $('healthBadge').textContent = 'Servidor Inaccesible';
+        $('healthBadge').className = 'badge red';
+      }
+    }
+
+    function connectSocket() {
+      if (typeof io !== 'function') {
+        log('No se cargó socket.io.js. Abre esta página desde http://<IP_SERVIDOR>:3000/client.html', 'err');
+        return;
+      }
+      if (app.socket) {
+        app.socket.disconnect();
+      }
+      const socket = io(getBaseUrl(), {
+        auth: { token: app.token },
+        reconnection: true,
+        reconnectionAttempts: 10
+      });
+      app.socket = socket;
+
+      socket.on('connect', () => {
+        app.connected = true;
+        const transport = socket.io?.engine?.transport?.name || 'socket';
+        $('socketBadge').textContent = `Socket: ON (${transport})`;
+        $('socketBadge').className = 'badge green';
+        $('btnToggleSocket').textContent = 'Desconectar Socket';
+        log(`Socket conectado (id=${socket.id}, transport=${transport})`, 'ok');
+        render();
+      });
+
+      socket.on('connect_error', (err) => {
+        app.connected = false;
+        $('socketBadge').textContent = 'Socket: Error';
+        $('socketBadge').className = 'badge red';
+        log(`Socket connect_error: ${err.message}`, 'err');
+        render();
+      });
+
+      socket.on('disconnect', (reason) => {
+        app.connected = false;
+        $('socketBadge').textContent = 'Socket: OFF';
+        $('socketBadge').className = 'badge red';
+        $('btnToggleSocket').textContent = 'Reconectar Socket';
+        log(`Socket desconectado (${reason})`, 'info');
+        render();
+      });
+
+      socket.on('game:state', (gs) => {
+        app.gameState = gs;
+        render();
+      });
+
+      socket.on('game:started', (gs) => {
+        app.gameState = gs;
+        log(`EVENTO game:started — Partida iniciada (${gs.players.length} jugadores)`, 'evt');
+        render();
+      });
+
+      socket.on('game:diceRolled', (ev) => {
+        const extra = ev.autoPassed ? ` -> Pasa turno (${ev.reason})` : ` -> ${ev.validMoves.length} mov. válidos`;
+        log(`DADO [${ev.login}]: sacó ${ev.diceValue}${extra}`, 'evt');
+        if (ev.state) {
+          app.gameState = ev.state;
+          render();
+        }
+      });
+
+      socket.on('game:tokenMoved', (ev) => {
+        const cap = ev.captured?.length ? ` | CAPTURÓ ${ev.captured.map(c => c.color + '#' + c.tokenId).join(', ')}` : '';
+        const fin = ev.reachedFinish ? ' | ¡LLEGÓ A META!' : '';
+        const ext = ev.extraTurn ? ' | TURNO EXTRA' : '';
+        log(`MOVIMIENTO [${ev.login}] Ficha #${ev.tokenId}: ${ev.from.zone}(${ev.from.progress}) -> ${ev.to.zone}(${ev.to.progress})${cap}${fin}${ext}`, 'evt');
+        if (ev.state) {
+          app.gameState = ev.state;
+          render();
+        }
+      });
+
+      socket.on('game:finished', (ev) => {
+        log(`¡PARTIDA TERMINADA! Ganador: ${ev.winner?.login} (${ev.winner?.color})`, 'ok');
+        if (ev.state) app.gameState = ev.state;
+        render();
+        refreshScores();
+      });
+
+      socket.on('game:stopped', (ev) => {
+        log(`PARTIDA DETENIDA por admin: ${ev.reason || ''}`, 'info');
+        if (ev.state) app.gameState = ev.state;
+        render();
+        refreshScores();
+      });
+
+      socket.on('game:error', (err) => {
+        log(`ERROR SOCKET (${err.code}): ${err.message}`, 'err');
+      });
+    }
+
+    function emitAck(event, payload) {
+      return new Promise((resolve) => {
+        if (!app.socket || !app.connected) {
+          log(`No conectado: no se pudo emitir ${event}`, 'err');
+          resolve({ ok: false });
+          return;
+        }
+        const cb = (res) => {
+          if (!res?.ok) {
+            log(`${event} rechazado: ${res?.error?.message || 'Error'}`, 'err');
+          } else {
+            log(`${event} OK`, 'ok');
+            if (res.data?.state) {
+              app.gameState = res.data.state;
+              render();
+            }
+          }
+          resolve(res);
+        };
+        if (payload !== undefined) app.socket.emit(event, payload, cb);
+        else app.socket.emit(event, cb);
+      });
+    }
+
+    async function refreshScores() {
+      if (!app.token) return;
+      const res = await api('GET', '/api/scores/leaderboard');
+      if (!res.ok) return;
+      const rows = res.json.data.leaderboard || [];
+      const tbody = $('leaderboardBody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Sin partidas registradas aún</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><strong>${r.login}</strong></td>
+          <td>${r.gamesPlayed}</td>
+          <td>${r.wins}</td>
+          <td>${r.totalScore ?? r.bestScore ?? 0}</td>
+        </tr>`).join('');
+    }
+
+    function formatZone(t) {
+      if (!t) return '-';
+      if (t.zone === 'base') return 'Base';
+      if (t.zone === 'track') return `Casilla #${t.boardIndex}`;
+      if (t.zone === 'home_stretch') return `Pasillo #${t.homeIndex + 1}`;
+      return 'META ✓';
+    }
+
+    function render() {
+      const gs = app.gameState;
+      const myPlayer = gs?.players?.find((p) => p.userId === app.user?.id) || null;
+      const isMyTurn = Boolean(gs && gs.status === 'playing' && gs.currentTurn?.userId === app.user?.id);
+      const validIds = new Set(
+        isMyTurn && gs.currentTurn.phase === 'move'
+          ? (gs.validMoves || []).map((m) => m.tokenId)
+          : []
+      );
+
+      // Header badges
+      $('statusBadge').textContent = gs ? gs.status.toUpperCase() : 'WAITING';
+      if (myPlayer) {
+        $('myColorBadge').textContent = `Color: ${myPlayer.color.toUpperCase()}`;
+        $('myColorBadge').className = `badge ${myPlayer.color}`;
+      } else {
+        $('myColorBadge').textContent = 'Sin sala';
+        $('myColorBadge').className = 'badge';
+      }
+
+      // Turn banner & dice
+      const banner = $('turnBanner');
+      banner.classList.toggle('my-turn', isMyTurn);
+      $('diceBox').textContent = gs?.lastDiceValue ?? '-';
+
+      if (!gs || gs.status === 'waiting') {
+        $('turnText').textContent = 'Sala de espera — El administrador debe iniciar la partida';
+      } else if (gs.status === 'playing' && gs.currentTurn) {
+        const phaseTxt = gs.currentTurn.phase === 'roll' ? 'LANZAR DADO' : 'MOVER FICHA';
+        $('turnText').textContent = isMyTurn
+          ? `¡ES TU TURNO! → ${phaseTxt}`
+          : `Turno de ${gs.currentTurn.login} (${gs.currentTurn.color}) — ${phaseTxt}`;
+      } else if (gs.status === 'finished') {
+        $('turnText').textContent = `Partida finalizada — Ganador: ${gs.winner?.login || '-'}`;
+      } else if (gs.status === 'stopped') {
+        $('turnText').textContent = 'Partida detenida por el administrador';
+      }
+
+      $('btnRoll').disabled = !(isMyTurn && gs.currentTurn.phase === 'roll' && app.connected);
+
+      // Render 15x15 Ludo Board
+      window.LudoBoard.render($('ludoBoard'), gs, {
+        myUserId: app.user?.id,
+        validTokenIds: validIds,
+        onTokenClick: (tokenId) => emitAck('game:move', { tokenId })
+      });
+
+      // Token buttons
+      const tokenBtns = $('tokenButtons');
+      if (!myPlayer) {
+        tokenBtns.innerHTML = '<div class="subtitle">Únete a la sala para ver tus 4 fichas.</div>';
+      } else {
+        tokenBtns.innerHTML = myPlayer.tokens.map((t) => {
+          const valid = validIds.has(t.tokenId);
+          return `
+            <button class="move-btn ${valid ? 'valid' : ''}" data-tid="${t.tokenId}" ${valid ? '' : 'disabled'}>
+              Ficha #${t.tokenId} ${valid ? '→ Mover' : ''}
+              <div class="subtitle">${formatZone(t)} (p=${t.progress})</div>
+            </button>`;
+        }).join('');
+        tokenBtns.querySelectorAll('button[data-tid]').forEach((btn) => {
+          btn.onclick = () => emitAck('game:move', { tokenId: Number(btn.dataset.tid) });
+        });
+      }
+
+      // Players table
+      const tbody = $('playersTableBody');
+      if (!gs?.players?.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No hay jugadores en sala</td></tr>';
+      } else {
+        tbody.innerHTML = gs.players.map((p) => `
+          <tr>
+            <td><strong>${p.login}</strong> ${p.userId === app.user?.id ? '(Tú)' : ''}</td>
+            <td><span class="badge ${p.color}">${p.color}</span></td>
+            <td><span class="badge ${p.connected ? 'green' : 'red'}">${p.connected ? 'ON' : 'OFF'}</span></td>
+            <td>${p.tokensFinished}/4</td>
+            <td>${p.captures}</td>
+          </tr>`).join('');
+      }
+    }
+
+    // Event bindings
+    $('btnPing').onclick = testHealth;
+
+    $('loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const login = $('loginInput').value.trim();
+      const clave = $('claveInput').value;
+      const res = await api('POST', '/api/auth/login', { login, clave });
+      if (!res.ok) return;
+
+      app.token = res.json.data.token;
+      app.user = res.json.data.user;
+      $('userLabel').textContent = `${app.user.nombre} ${app.user.apellido} (${app.user.login})`;
+      $('authCard').classList.add('hidden');
+      $('gameSection').classList.remove('hidden');
+
+      connectSocket();
+      refreshScores();
+    };
+
+    $('btnJoin').onclick = () => emitAck('game:join', { preferredColor: $('colorSelect').value });
+    $('btnLeave').onclick = () => emitAck('game:leave');
+    $('btnRoll').onclick = () => emitAck('game:roll');
+    $('btnSync').onclick = () => emitAck('game:sync');
+    $('btnRefreshScores').onclick = refreshScores;
+    $('btnClearLog').onclick = () => { $('logBox').innerHTML = ''; };
+
+    $('btnToggleSocket').onclick = () => {
+      if (app.connected && app.socket) {
+        app.socket.disconnect();
+      } else {
+        connectSocket();
+      }
+    };
+
+    $('btnLogout').onclick = () => {
+      if (app.socket) app.socket.disconnect();
+      app.token = null;
+      app.user = null;
+      app.gameState = null;
+      $('gameSection').classList.add('hidden');
+      $('authCard').classList.remove('hidden');
+      $('socketBadge').textContent = 'Socket: OFF';
+      $('socketBadge').className = 'badge';
+    };
+
+    testHealth();
+  </script>
+</body>
+</html>

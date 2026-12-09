@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ludo Backend Test Console (3-Player Simulator)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --yellow: #eab308;
+      --green: #22c55e;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    h1 { margin: 0 0 4px; font-size: 18px; }
+    h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .subtitle { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: #475569; }
+    button.primary { background: #0284c7; border-color: #38bdf8; }
+    button.primary:hover { background: #0369a1; }
+    button.danger { background: #991b1b; border-color: #ef4444; }
+    button.danger:hover { background: #7f1d1d; }
+    button.success { background: #15803d; border-color: #22c55e; }
+    button.success:hover { background: #166534; }
+    button.valid-move {
+      background: #14532d;
+      border-color: #22c55e;
+      box-shadow: 0 0 0 1px #22c55e;
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #334155;
+    }
+    .badge.red { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid var(--red); }
+    .badge.blue { background: rgba(59,130,246,.2); color: #93c5fd; border: 1px solid var(--blue); }
+    .badge.yellow { background: rgba(234,179,8,.2); color: #fde047; border: 1px solid var(--yellow); }
+    .badge.green { background: rgba(34,197,94,.2); color: #86efac; border: 1px solid var(--green); }
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+    }
+    .stat {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .stat .label { font-size: 11px; color: var(--muted); }
+    .stat .val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .players-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .player-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .player-card.active-turn {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .tokens-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .token-btn {
+      text-align: left;
+      padding: 6px 8px;
+      line-height: 1.3;
+    }
+    .token-btn small { display: block; color: var(--muted); font-weight: 400; }
+    .track-grid {
+      display: grid;
+      grid-template-columns: repeat(13, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .tile {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px;
+      min-height: 40px;
+      font-size: 10px;
+    }
+    .tile.safe { border-color: #eab308; background: rgba(234, 179, 8, 0.08); }
+    .tile-idx { color: var(--muted); display: flex; justify-content: space-between; }
+    .tile-tokens { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+    .chip {
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .chip.red { background: var(--red); color: #fff; }
+    .chip.blue { background: var(--blue); color: #fff; }
+    .chip.yellow { background: var(--yellow); color: #0f172a; }
+    .chip.green { background: var(--green); color: #0f172a; }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    #log {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      height: 260px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .log-line { margin-bottom: 3px; word-break: break-word; }
+    .log-ok { color: #86efac; }
+    .log-err { color: #fca5a5; }
+    .log-evt { color: #7dd3fc; }
+    .log-info { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="row" style="justify-content: space-between;">
+    <div>
+      <h1>Ludo Backend Test Console</h1>
+      <div class="subtitle">Interactive 3-player REST + Socket.IO harness based on <code>fullMatchSimulation.test.js</code></div>
+    </div>
+    <div class="row">
+      <a href="./client.html" style="color:var(--accent); text-decoration:none; font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:6px;">Cliente Jugador (LAN)</a>
+      <a href="./admin.html" style="color:var(--accent); text-decoration:none; font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:6px;">Consola Admin (Server0)</a>
+      <span id="healthBadge" class="badge">Checking /api/health...</span>
+      <span id="adminBadge" class="badge">Admin: Not logged in</span>
+    </div>
+  </div>
+
+  <!-- Admin & Simulation Controls -->
+  <div class="card">
+    <h2>Admin & Match Controls</h2>
+    <div class="row">
+      <button id="btnQuickSetup" class="primary">1. Quick Setup (Admin + 3 Players)</button>
+      <button id="btnStart" class="success">2. Start Game</button>
+      <button id="btnStop" class="danger">Stop Game</button>
+      <button id="btnResetKeep">Reset (Keep Players)</button>
+      <button id="btnResetClear">Reset (Clear Room)</button>
+      <span style="border-left:1px solid var(--border); height:22px; margin:0 4px;"></span>
+      <button id="btnStepTurn">Step 1 Turn (Auto)</button>
+      <button id="btnAutoPlay">Auto-Play Match</button>
+      <button id="btnRefreshState">Sync State</button>
+    </div>
+  </div>
+
+  <!-- Live Game Status -->
+  <div class="card">
+    <h2>Game State</h2>
+    <div class="status-grid">
+      <div class="stat"><div class="label">Status</div><div class="val" id="stStatus">-</div></div>
+      <div class="stat"><div class="label">Current Turn</div><div class="val" id="stTurn">-</div></div>
+      <div class="stat"><div class="label">Last Dice</div><div class="val" id="stDice">-</div></div>
+      <div class="stat"><div class="label">Consecutive 6s</div><div class="val" id="stSixes">0</div></div>
+      <div class="stat"><div class="label">Total Turns</div><div class="val" id="stTurns">0</div></div>
+      <div class="stat"><div class="label">Winner</div><div class="val" id="stWinner">-</div></div>
+    </div>
+  </div>
+
+  <!-- 3 Independent Player Clients -->
+  <div class="players-grid" id="playersContainer"></div>
+
+  <!-- 52-Tile Track Overview -->
+  <div class="card">
+    <h2>Shared Track (Tiles 0–51, ★ = Safe Square)</h2>
+    <div class="track-grid" id="trackGrid"></div>
+  </div>
+
+  <!-- Scores & Live Event Log -->
+  <div class="bottom-grid">
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 style="margin:0;">Leaderboard & Persisted Matches</h2>
+        <button id="btnRefreshScores">Refresh Scores</button>
+      </div>
+      <div id="matchesSummary" class="subtitle" style="margin-bottom:8px;">Matches recorded: 0</div>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Player</th><th>Games</th><th>Wins</th><th>Best Score</th><th>Captures</th></tr>
+        </thead>
+        <tbody id="leaderboardBody">
+          <tr><td colspan="6" style="color:var(--muted);">Click "Quick Setup" or "Refresh Scores"</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 style="margin:0;">Live REST & Socket.IO Event Log</h2>
+        <button id="btnClearLog">Clear Log</button>
+      </div>
+      <div id="log"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const PLAYER_DEFS = [
+      { nombre: 'Alice', apellido: 'Red', login: 'alice', clave: 'pass1234', color: 'red', short: 'R' },
+      { nombre: 'Bob', apellido: 'Blue', login: 'bob', clave: 'pass1234', color: 'blue', short: 'B' },
+      { nombre: 'Carol', apellido: 'Yellow', login: 'carol', clave: 'pass1234', color: 'yellow', short: 'Y' }
+    ];
+
+    const state = {
+      adminToken: null,
+      gameState: null,
+      autoPlayTimer: null,
+      clients: PLAYER_DEFS.map((def) => ({
+        ...def,
+        id: null,
+        token: null,
+        socket: null,
+        connected: false
+      }))
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function log(msg, type = 'info') {
+      const el = $('log');
+      const time = new Date().toLocaleTimeString();
+      const div = document.createElement('div');
+      div.className = `log-line log-${type}`;
+      div.textContent = `[${time}] ${msg}`;
+      el.appendChild(div);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    async function api(method, endpoint, { token, body } = {}) {
+      try {
+        const base = window.location.protocol === 'file:' ? 'http://localhost:3000' : '';
+        const res = await fetch(`${base}${endpoint}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+        });
+        const text = await res.text();
+        let json = null;
+        try {
+          json = text ? JSON.parse(text) : {};
+        } catch {
+          log(`REST ${method} ${endpoint} -> ${res.status} (Non-JSON response: ${text.slice(0, 120)})`, 'err');
+          return { status: res.status, json: { ok: false, error: { code: 'NON_JSON', message: text } } };
+        }
+        if (!res.ok) {
+          log(`REST ${method} ${endpoint} -> ${res.status} (${json?.error?.code || 'ERR'}): ${json?.error?.message || ''}`, 'err');
+        } else {
+          log(`REST ${method} ${endpoint} -> ${res.status} OK`, 'ok');
+        }
+        return { status: res.status, json };
+      } catch (err) {
+        log(`REST ${method} ${endpoint} NETWORK ERROR: ${err.message} (Make sure backend is running on http://localhost:3000)`, 'err');
+        return { status: 0, json: { ok: false, error: { code: 'NETWORK_ERROR', message: err.message } } };
+      }
+    }
+
+    function emitWithAck(socket, event, payload) {
+      return new Promise((resolve) => {
+        if (!socket || !socket.connected) {
+          resolve({ ok: false, error: { code: 'CLIENT_DISCONNECTED', message: 'Socket is not connected' } });
+          return;
+        }
+        if (payload !== undefined) {
+          socket.emit(event, payload, resolve);
+        } else {
+          socket.emit(event, resolve);
+        }
+      });
+    }
+
+    function connectPlayerSocket(client) {
+      return new Promise((resolve, reject) => {
+        if (typeof io !== 'function') {
+          const msg = 'Socket.IO client library not loaded. Open this page via http://localhost:3000 (not file://).';
+          log(`[${client.login}] ${msg}`, 'err');
+          reject(new Error(msg));
+          return;
+        }
+        if (client.socket) {
+          client.socket.disconnect();
+        }
+        const socket = io({
+          forceNew: true,
+          auth: { token: client.token },
+          transports: ['websocket'],
+          reconnection: false
+        });
+        client.socket = socket;
+
+        socket.on('connect', () => {
+          client.connected = true;
+          log(`[${client.login}] Socket connected (${socket.id})`, 'ok');
+          render();
+          resolve(socket);
+        });
+
+        socket.on('connect_error', (err) => {
+          client.connected = false;
+          log(`[${client.login}] Socket connect_error: ${err.message}`, 'err');
+          render();
+          reject(err);
+        });
+
+        socket.on('disconnect', (reason) => {
+          client.connected = false;
+          log(`[${client.login}] Socket disconnected (${reason})`, 'info');
+          render();
+        });
+
+        // Only update global UI state from the first connected socket to avoid duplicate logs
+        socket.on('game:state', (gs) => {
+          state.gameState = gs;
+          render();
+        });
+
+        socket.on('game:started', (gs) => {
+          if (isPrimaryListener(client)) log(`BROADCAST game:started (match ${gs.matchId})`, 'evt');
+        });
+
+        socket.on('game:diceRolled', (ev) => {
+          if (isPrimaryListener(client)) {
+            const extra = ev.autoPassed ? ` -> AUTO-PASS (${ev.reason})` : ` -> ${ev.validMoves.length} valid move(s)`;
+            log(`BROADCAST game:diceRolled [${ev.login}] rolled ${ev.diceValue}${extra}`, 'evt');
+          }
+        });
+
+        socket.on('game:tokenMoved', (ev) => {
+          if (isPrimaryListener(client)) {
+            const cap = ev.captured.length ? ` | CAPTURED ${ev.captured.map(c => c.color + '#' + c.tokenId).join(', ')}` : '';
+            const fin = ev.reachedFinish ? ' | FINISHED!' : '';
+            const ext = ev.extraTurn ? ' | EXTRA TURN' : '';
+            log(`BROADCAST game:tokenMoved [${ev.login}] T${ev.tokenId}: ${ev.from.zone}(${ev.from.progress}) -> ${ev.to.zone}(${ev.to.progress})${cap}${fin}${ext}`, 'evt');
+          }
+        });
+
+        socket.on('game:finished', (ev) => {
+          if (isPrimaryListener(client)) {
+            const why = ev.reason ? ` (${ev.reason})` : '';
+            log(`BROADCAST game:finished -> WINNER: ${ev.winner.login} (${ev.winner.color})${why}!`, 'ok');
+            stopAutoPlay();
+            refreshScores();
+          }
+        });
+
+        socket.on('game:stopped', (ev) => {
+          if (isPrimaryListener(client)) {
+            log(`BROADCAST game:stopped (${ev.reason})`, 'info');
+            stopAutoPlay();
+            refreshScores();
+          }
+        });
+      });
+    }
+
+    function isPrimaryListener(client) {
+      const firstConnected = state.clients.find((c) => c.connected);
+      return firstConnected && firstConnected.login === client.login;
+    }
+
+    async function checkHealth() {
+      if (window.location.protocol === 'file:') {
+        $('healthBadge').textContent = 'Open via http://localhost:3000';
+        $('healthBadge').className = 'badge red';
+        log('Page opened via file://. Start the backend (`cd backend && npm start`) and open http://localhost:3000 instead.', 'err');
+        return;
+      }
+      try {
+        const res = await fetch('/api/health');
+        const json = await res.json();
+        $('healthBadge').textContent = json.ok ? 'Server: Online' : 'Server: Error';
+        $('healthBadge').className = json.ok ? 'badge green' : 'badge red';
+      } catch {
+        $('healthBadge').textContent = 'Server: Unreachable';
+        $('healthBadge').className = 'badge red';
+        log('Cannot reach /api/health. Make sure the backend server is running (`cd backend && npm start`).', 'err');
+      }
+    }
+
+    async function quickSetup() {
+      try {
+        log('--- Starting Quick Setup (Admin + 3 Players) ---', 'info');
+        const adminRes = await api('POST', '/api/auth/login', {
+          body: { login: 'admin', clave: 'admin123' }
+        });
+        if (adminRes.status !== 200) return;
+        state.adminToken = adminRes.json.data.token;
+        $('adminBadge').textContent = 'Admin: Logged in';
+        $('adminBadge').className = 'badge green';
+
+        for (const client of state.clients) {
+          // Create user if not already present (409 = already exists, safe to continue)
+          const createRes = await api('POST', '/api/users', {
+            token: state.adminToken,
+            body: {
+              nombre: client.nombre,
+              apellido: client.apellido,
+              login: client.login,
+              clave: client.clave
+            }
+          });
+          if (createRes.status !== 201 && createRes.status !== 409) continue;
+
+          const loginRes = await api('POST', '/api/auth/login', {
+            body: { login: client.login, clave: client.clave }
+          });
+          if (loginRes.status !== 200) continue;
+
+          client.token = loginRes.json.data.token;
+          client.id = loginRes.json.data.user.id;
+
+          await connectPlayerSocket(client);
+
+          const joinAck = await emitWithAck(client.socket, 'game:join', {
+            preferredColor: client.color
+          });
+          if (joinAck.ok) {
+            log(`[${client.login}] game:join OK (color: ${joinAck.data.player.color})`, 'ok');
+            state.gameState = joinAck.data.state;
+          } else {
+            log(`[${client.login}] game:join -> ${joinAck.error.code}: ${joinAck.error.message}`, 'err');
+          }
+        }
+
+        await refreshState();
+        await refreshScores();
+        render();
+        log('--- Quick Setup Complete ---', 'ok');
+      } catch (err) {
+        log(`Quick Setup FAILED: ${err.message}`, 'err');
+      }
+    }
+
+    async function refreshState() {
+      const token = state.adminToken || state.clients.find((c) => c.token)?.token;
+      if (!token) return;
+      const res = await api('GET', '/api/game/state', { token });
+      if (res.status === 200) {
+        state.gameState = res.json.data.state;
+        render();
+      }
+    }
+
+    async function refreshScores() {
+      const token = state.adminToken || state.clients.find((c) => c.token)?.token;
+      if (!token) return;
+      const [lbRes, mRes] = await Promise.all([
+        api('GET', '/api/scores/leaderboard', { token }),
+        api('GET', '/api/scores/matches', { token })
+      ]);
+
+      if (mRes.status === 200) {
+        $('matchesSummary').textContent = `Matches recorded on disk: ${mRes.json.data.matches.length}`;
+      }
+      if (lbRes.status === 200) {
+        const rows = lbRes.json.data.leaderboard;
+        const tbody = $('leaderboardBody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No matches recorded yet</td></tr>';
+        } else {
+          tbody.innerHTML = rows
+            .map((r, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td><strong>${r.login}</strong></td>
+                <td>${r.gamesPlayed}</td>
+                <td>${r.wins}</td>
+                <td>${r.bestScore}</td>
+                <td>${r.totalCaptures}</td>
+              </tr>`)
+            .join('');
+        }
+      }
+    }
+
+    async function playerRoll(client) {
+      const ack = await emitWithAck(client.socket, 'game:roll');
+      if (!ack.ok) {
+        log(`[${client.login}] game:roll REJECTED (${ack.error.code}): ${ack.error.message}`, 'err');
+      } else {
+        state.gameState = ack.data.state;
+        render();
+      }
+      return ack;
+    }
+
+    async function playerMove(client, tokenId) {
+      const ack = await emitWithAck(client.socket, 'game:move', { tokenId });
+      if (!ack.ok) {
+        log(`[${client.login}] game:move(T${tokenId}) REJECTED (${ack.error.code}): ${ack.error.message}`, 'err');
+      } else {
+        state.gameState = ack.data.state;
+        render();
+      }
+      return ack;
+    }
+
+    function pickBestMove(gs, activeClient, validMoves) {
+      const opponentTrackIndices = new Set();
+      for (const pl of gs.players) {
+        if (pl.userId === activeClient.id) continue;
+        for (const t of pl.tokens) {
+          if (t.zone === 'track' && t.boardIndex !== null) opponentTrackIndices.add(t.boardIndex);
+        }
+      }
+      const safeSet = new Set(gs.boardConfig.safeSquares);
+      const isCapture = (m) =>
+        m.to.zone === 'track' && !safeSet.has(m.to.boardIndex) && opponentTrackIndices.has(m.to.boardIndex);
+
+      return validMoves.slice().sort((a, b) => {
+        const capDiff = Number(isCapture(b)) - Number(isCapture(a));
+        if (capDiff !== 0) return capDiff;
+        if (a.to.zone === 'finished' && b.to.zone !== 'finished') return -1;
+        if (b.to.zone === 'finished' && a.to.zone !== 'finished') return 1;
+        if (a.from.zone === 'base' && b.from.zone !== 'base') return -1;
+        if (b.from.zone === 'base' && a.from.zone !== 'base') return 1;
+        return b.to.progress - a.to.progress;
+      })[0];
+    }
+
+    async function stepOneTurn() {
+      const gs = state.gameState;
+      if (!gs || gs.status !== 'playing' || !gs.currentTurn) {
+        stopAutoPlay();
+        return;
+      }
+      const activeClient = state.clients.find((c) => c.login === gs.currentTurn.login);
+      if (!activeClient || !activeClient.connected) {
+        log(`Cannot auto-step: ${gs.currentTurn.login} is disconnected.`, 'err');
+        stopAutoPlay();
+        return;
+      }
+
+      if (gs.currentTurn.phase === 'roll') {
+        const rollAck = await playerRoll(activeClient);
+        if (!rollAck.ok || rollAck.data.autoPassed) return;
+        const chosen = pickBestMove(rollAck.data.state, activeClient, rollAck.data.validMoves);
+        await playerMove(activeClient, chosen.tokenId);
+      } else if (gs.currentTurn.phase === 'move' && gs.validMoves.length > 0) {
+        const chosen = pickBestMove(gs, activeClient, gs.validMoves);
+        await playerMove(activeClient, chosen.tokenId);
+      }
+    }
+
+    function stopAutoPlay() {
+      if (state.autoPlayTimer) {
+        clearInterval(state.autoPlayTimer);
+        state.autoPlayTimer = null;
+        $('btnAutoPlay').textContent = 'Auto-Play Match';
+      }
+    }
+
+    function toggleAutoPlay() {
+      if (state.autoPlayTimer) {
+        stopAutoPlay();
+        return;
+      }
+      $('btnAutoPlay').textContent = 'Pause Auto-Play';
+      let busy = false;
+      state.autoPlayTimer = setInterval(async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          await stepOneTurn();
+        } finally {
+          busy = false;
+        }
+      }, 120);
+    }
+
+    function formatTokenPos(t) {
+      if (t.zone === 'base') return 'Base (-1)';
+      if (t.zone === 'track') return `Track #${t.boardIndex} (p=${t.progress})`;
+      if (t.zone === 'home_stretch') return `Home #${t.homeIndex} (p=${t.progress})`;
+      return 'Finished (56)';
+    }
+
+    function render() {
+      const gs = state.gameState;
+
+      // Top status
+      $('stStatus').textContent = gs ? gs.status.toUpperCase() : '-';
+      $('stTurn').textContent = gs?.currentTurn
+        ? `${gs.currentTurn.login} (${gs.currentTurn.phase})`
+        : '-';
+      $('stDice').textContent = gs?.lastDiceValue ?? '-';
+      $('stSixes').textContent = gs?.consecutiveSixes ?? 0;
+      $('stTurns').textContent = gs?.totalTurns ?? 0;
+      $('stWinner').textContent = gs?.winner ? `${gs.winner.login} (${gs.winner.color})` : '-';
+
+      // Player cards
+      const container = $('playersContainer');
+      container.innerHTML = '';
+
+      for (const client of state.clients) {
+        const pState = gs?.players?.find((p) => p.login === client.login);
+        const isTurn = gs?.currentTurn?.login === client.login;
+        const validMap = new Map(
+          isTurn && gs?.currentTurn?.phase === 'move'
+            ? (gs.validMoves || []).map((m) => [m.tokenId, m])
+            : []
+        );
+
+        const card = document.createElement('div');
+        card.className = `player-card${isTurn ? ' active-turn' : ''}`;
+        card.innerHTML = `
+          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+            <div class="row">
+              <strong>${client.login}</strong>
+              <span class="badge ${client.color}">${client.color}</span>
+              ${pState?.left ? `<span class="badge red">LEFT</span>` : ''}
+              ${isTurn ? `<span class="badge green">TURN: ${gs.currentTurn.phase.toUpperCase()}</span>` : ''}
+            </div>
+            <span class="badge ${client.connected ? 'green' : ''}">${client.connected ? 'Socket ON' : 'Socket OFF'}</span>
+          </div>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
+            Finished: <strong>${pState?.tokensFinished ?? 0}/4</strong> &nbsp;|&nbsp;
+            Captures: <strong>${pState?.captures ?? 0}</strong> &nbsp;|&nbsp;
+            In Room: <strong>${pState ? 'Yes' : 'No'}</strong>
+          </div>
+          <div class="row" style="margin-bottom:8px;">
+            <button data-act="toggle-conn">${client.connected ? 'Disconnect' : 'Reconnect'}</button>
+            <button data-act="join">Join</button>
+            <button data-act="leave">Leave</button>
+            <button data-act="roll" class="${isTurn && gs?.currentTurn?.phase === 'roll' ? 'primary' : ''}">Roll Dice</button>
+          </div>
+          <div class="tokens-grid">
+            ${[0, 1, 2, 3].map((tid) => {
+              const t = pState?.tokens?.[tid];
+              const isValid = validMap.has(tid);
+              return `
+                <button class="token-btn ${isValid ? 'valid-move' : ''}" data-act="move" data-tid="${tid}">
+                  T${tid} ${isValid ? '→ Move' : ''}
+                  <small>${t ? formatTokenPos(t) : 'Not in room'}</small>
+                </button>`;
+            }).join('')}
+          </div>
+        `;
+
+        card.querySelector('[data-act="toggle-conn"]').onclick = async () => {
+          if (!client.token) {
+            log(`[${client.login}] Run Quick Setup first to authenticate.`, 'err');
+            return;
+          }
+          if (client.connected) {
+            client.socket.disconnect();
+          } else {
+            await connectPlayerSocket(client);
+            await emitWithAck(client.socket, 'game:sync');
+          }
+        };
+
+        card.querySelector('[data-act="join"]').onclick = async () => {
+          const ack = await emitWithAck(client.socket, 'game:join', { preferredColor: client.color });
+          if (ack.ok) {
+            log(`[${client.login}] game:join OK`, 'ok');
+            state.gameState = ack.data.state;
+            render();
+          } else {
+            log(`[${client.login}] game:join REJECTED (${ack.error.code}): ${ack.error.message}`, 'err');
+          }
+        };
+
+        card.querySelector('[data-act="leave"]').onclick = async () => {
+          const ack = await emitWithAck(client.socket, 'game:leave');
+          if (ack.ok) {
+            log(`[${client.login}] game:leave OK`, 'ok');
+            state.gameState = ack.data.state;
+            render();
+          } else {
+            log(`[${client.login}] game:leave REJECTED (${ack.error.code}): ${ack.error.message}`, 'err');
+          }
+        };
+
+        card.querySelector('[data-act="roll"]').onclick = () => playerRoll(client);
+
+        card.querySelectorAll('[data-act="move"]').forEach((btn) => {
+          btn.onclick = () => playerMove(client, Number(btn.dataset.tid));
+        });
+
+        container.appendChild(card);
+      }
+
+      // 52-tile track
+      const track = $('trackGrid');
+      const safeSet = new Set(gs?.boardConfig?.safeSquares || [0, 8, 13, 21, 26, 34, 39, 47]);
+      const tokensByTile = Array.from({ length: 52 }, () => []);
+      if (gs?.players) {
+        for (const p of gs.players) {
+          const short = p.color[0].toUpperCase();
+          for (const t of p.tokens) {
+            if (t.zone === 'track' && t.boardIndex !== null) {
+              tokensByTile[t.boardIndex].push({ color: p.color, label: `${short}${t.tokenId}` });
+            }
+          }
+        }
+      }
+
+      track.innerHTML = tokensByTile
+        .map((chips, idx) => `
+          <div class="tile ${safeSet.has(idx) ? 'safe' : ''}">
+            <div class="tile-idx"><span>${idx}</span><span>${safeSet.has(idx) ? '★' : ''}</span></div>
+            <div class="tile-tokens">
+              ${chips.map((c) => `<span class="chip ${c.color}">${c.label}</span>`).join('')}
+            </div>
+          </div>`)
+        .join('');
+    }
+
+    // Bind admin buttons
+    $('btnQuickSetup').onclick = quickSetup;
+    $('btnStart').onclick = async () => {
+      const res = await api('POST', '/api/game/start', { token: state.adminToken });
+      if (res.status === 200) { state.gameState = res.json.data.state; render(); }
+    };
+    $('btnStop').onclick = async () => {
+      stopAutoPlay();
+      const res = await api('POST', '/api/game/stop', {
+        token: state.adminToken,
+        body: { reason: 'Stopped from Test Console' }
+      });
+      if (res.status === 200) { state.gameState = res.json.data.state; render(); refreshScores(); }
+    };
+    $('btnResetKeep').onclick = async () => {
+      stopAutoPlay();
+      const res = await api('POST', '/api/game/reset', {
+        token: state.adminToken,
+        body: { keepPlayers: true }
+      });
+      if (res.status === 200) { state.gameState = res.json.data.state; render(); }
+    };
+    $('btnResetClear').onclick = async () => {
+      stopAutoPlay();
+      const res = await api('POST', '/api/game/reset', {
+        token: state.adminToken,
+        body: { keepPlayers: false }
+      });
+      if (res.status === 200) { state.gameState = res.json.data.state; render(); }
+    };
+    $('btnStepTurn').onclick = stepOneTurn;
+    $('btnAutoPlay').onclick = toggleAutoPlay;
+    $('btnRefreshState').onclick = refreshState;
+    $('btnRefreshScores').onclick = refreshScores;
+    $('btnClearLog').onclick = () => { $('log').innerHTML = ''; };
+
+    checkHealth();
+    render();
+  </script>
+</body>
+</html>
