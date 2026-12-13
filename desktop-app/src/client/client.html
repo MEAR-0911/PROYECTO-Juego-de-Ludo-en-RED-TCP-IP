@@ -5,8 +5,69 @@
   <title>LUDO LINK — Cliente Jugador</title>
   <link rel="stylesheet" href="../shared/theme.css" />
   <link rel="stylesheet" href="../shared/board.css" />
+  <link rel="icon" type="image/png" href="../shared/logo-ludo-link.png" />
 </head>
 <body>
+  <!-- PANTALLA DE PRESENTACIÓN INICIAL (SOLO AL ABRIR LA APP) -->
+<div id="appSplashOverlay" class="app-splash-overlay" role="status" aria-live="polite">
+  <div class="splash-logo-stage">
+    <div class="splash-glow-aura"></div>
+    <img src="../shared/logo-ludo-link.png" alt="LUDO LINK" class="splash-logo-img" />
+    <div class="splash-ground-glow"></div>
+  </div>
+  <div class="splash-loader-box">
+    <div class="splash-progress-track">
+      <div id="splashProgressFill" class="splash-progress-fill"></div>
+    </div>
+    <div class="splash-status-row">
+      <span id="splashStatusText">Iniciando LUDO LINK...</span>
+      <span id="splashPercentText">0%</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function initStartupSplash() {
+    const overlay = document.getElementById('appSplashOverlay');
+    const fill = document.getElementById('splashProgressFill');
+    const statusTxt = document.getElementById('splashStatusText');
+    const percentTxt = document.getElementById('splashPercentText');
+    if (!overlay || !fill) return;
+
+    const DURATION_MS = 5400; // 5.4 segundos
+    const startTime = performance.now();
+
+    function updateSplash(now) {
+      const elapsed = now - startTime;
+      const rawRatio = Math.min(1, elapsed / DURATION_MS);
+      // Curva suave con ligera aceleración al final
+      const eased = rawRatio < 0.85
+        ? (rawRatio / 0.85) * 0.88
+        : 0.88 + ((rawRatio - 0.85) / 0.15) * 0.12;
+      const pct = Math.min(100, Math.round(eased * 100));
+
+      fill.style.width = `${pct}%`;
+      if (percentTxt) percentTxt.textContent = `${pct}%`;
+
+      if (statusTxt) {
+        if (pct < 35) statusTxt.textContent = 'Cargando entorno de juego...';
+        else if (pct < 75) statusTxt.textContent = 'Preparando tablero y red local...';
+        else if (pct < 100) statusTxt.textContent = '¡Todo listo!';
+      }
+
+      if (rawRatio < 1) {
+        requestAnimationFrame(updateSplash);
+      } else {
+        setTimeout(() => {
+          overlay.classList.add('splash-fade-out');
+          setTimeout(() => overlay.remove(), 650);
+        }, 180);
+      }
+    }
+
+    requestAnimationFrame(updateSplash);
+  })();
+</script>
   <div class="cursor-glow" id="cursorGlow"></div>
 
   <header class="floating-header">

@@ -1250,3 +1250,131 @@ body {
   background: #fde047;
   transform: translateY(-1px);
 }
+
+/* =========================================================
+   PANTALLA DE PRESENTACIÓN INICIAL (SPLASH SCREEN - 5.5s)
+   ========================================================= */
+.app-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, #1a265c 0%, #0d1333 52%, #060919 100%);
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+  user-select: none;
+}
+
+.app-splash-overlay.splash-fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-logo-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 34px;
+}
+
+/* Halo luminoso difuminado detrás del logotipo */
+.splash-glow-aura {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(99, 132, 255, 0.42) 0%,
+    rgba(56, 189, 248, 0.22) 38%,
+    rgba(250, 204, 21, 0.10) 62%,
+    transparent 75%
+  );
+  filter: blur(28px);
+  animation: splashPulseGlow 3s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+/* Brillo fino en la base inferior del logotipo */
+.splash-ground-glow {
+  position: absolute;
+  bottom: -14px;
+  width: 240px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(147, 197, 253, 0.55) 0%, transparent 72%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.splash-logo-img {
+  position: relative;
+  z-index: 2;
+  width: min(320px, 58vw);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 28px rgba(4, 7, 20, 0.75));
+  animation: splashLogoEntrance 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.splash-loader-box {
+  width: min(360px, 74vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.splash-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.splash-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3b82f6 0%, #38bdf8 45%, #facc15 80%, #22c55e 100%);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+  transition: width 0.12s linear;
+}
+
+.splash-status-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.82);
+}
+
+@keyframes splashLogoEntrance {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes splashPulseGlow {
+  from {
+    transform: scale(0.95);
+    opacity: 0.78;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}

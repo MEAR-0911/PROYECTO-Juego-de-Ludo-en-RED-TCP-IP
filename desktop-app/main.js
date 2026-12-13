@@ -1,10 +1,15 @@
-const { app, BrowserWindow, ipcMain, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, nativeImage } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 
+const APP_ICON_PATH = path.join(__dirname, 'src', 'shared', 'logo-ludo-link.png');
 const BACKEND_ENTRY_FILE = path.join('src', 'server.js');
+
+if (process.platform === 'win32') {
+    app.setAppUserModelId('com.ucab.ludolink');
+}
 
 function getAppMode() {
     const modeArg = process.argv.find((arg) => arg.startsWith('--mode='));
@@ -72,11 +77,14 @@ async function createWindow() {
 
     Menu.setApplicationMenu(null);
 
+    const appIcon = nativeImage.createFromPath(APP_ICON_PATH);
+
     const win = new BrowserWindow({
         width: isServer ? 1200 : 1150,
         height: isServer ? 800 : 780,
         minWidth: 960,
         minHeight: 680,
+        icon: appIcon,
         title: isServer ? 'LUDO LINK — Servidor y Administración' : 'LUDO LINK — Cliente Jugador',
         backgroundColor: '#0d0f2b',
         webPreferences: {

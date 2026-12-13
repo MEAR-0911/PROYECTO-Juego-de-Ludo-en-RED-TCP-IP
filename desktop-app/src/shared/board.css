@@ -347,3 +347,38 @@
   opacity: 0;
   visibility: hidden;
 }
+
+/* =========================================================
+   CONTENEDOR COMPACTO DEL TABLERO EN VISTA JUGADOR
+   ========================================================= */
+body[data-role="client"] .board-column-card {
+  align-self: start;
+  justify-self: center;
+  height: fit-content;
+  min-height: unset;
+  width: 100%;
+  max-width: 600px;
+  padding: 16px 18px 18px;
+  box-sizing: border-box;
+}
+
+body[data-role="client"] .board-column-card .board-wrap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 0 0 auto;
+  height: auto;
+  min-height: unset;
+  width: 100%;
+  margin-top: 14px;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body[data-role="client"] .board-column-card .ludo-board {
+  width: 100%;
+  max-width: 564px;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  margin: 0 auto;
+}
