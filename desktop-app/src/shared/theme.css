@@ -1,0 +1,1252 @@
+:root {
+  /* Base Índigo Oscuro (60%) */
+    --bg-app: #0b0e26;
+    --bg-surface: #13173d;
+    --bg-elevated: #1b2052;
+    --bg-input: #080b1f;
+
+    /* Acento por defecto (Cliente: Azul Cobalto) */
+    --accent-primary: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --glow-color: rgba(56, 189, 248, 0.13);
+
+    /* Texto y bordes */
+    --text-primary: #f1f5ff;
+    --text-secondary: #a3aed4;
+    --text-muted: #68739e;
+    --border-color: rgba(129, 140, 248, 0.22);
+    --shadow-card: 0 20px 48px rgba(4, 6, 22, 0.55);
+
+    /* Estados */
+    --status-ok: #10b981;
+    --status-warn: #f59e0b;
+    --status-err: #ef4444;
+
+    /* Colores reglamentarios Ludo (10%) */
+    --ludo-red: #ef4444;
+    --ludo-yellow: #eab308;
+    --ludo-green: #10b981;
+    --ludo-blue: #3b82f6;
+}
+
+/* Diferenciación visual para Consola Administrador (Índigo + Ámbar/Dorado) */
+[data-role="admin"] {
+    --accent-primary: #f59e0b;
+    --accent-hover: #fbbf24;
+    --accent-soft: rgba(245, 158, 11, 0.16);
+    --glow-color: rgba(129, 140, 248, 0.15);
+}
+
+/* Tema Claro opcional */
+[data-theme="light"] {
+    --bg-app: #eef1fb;
+    --bg-surface: #ffffff;
+    --bg-elevated: #e3e7fa;
+    --bg-input: #f7f8fe;
+    --text-primary: #121533;
+    --text-secondary: #464e78;
+    --text-muted: #727ba3;
+    --border-color: rgba(79, 70, 229, 0.18);
+    --shadow-card: 0 14px 34px rgba(20, 24, 68, 0.09);
+}
+
+[data-theme="light"][data-role="admin"] {
+    --accent-primary: #d97706;
+    --accent-hover: #b45309;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+body {
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Efecto de luz radial que sigue el cursor en modo oscuro */
+.cursor-glow {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(
+        460px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        var(--glow-color),
+        transparent 70%
+    );
+    transition: opacity 0.3s ease;
+}
+
+[data-theme="light"] .cursor-glow {
+    opacity: 0;
+}
+
+/* Header transparente sin contenedor */
+.floating-header {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 32px;
+}
+
+.brand-welcome h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.brand-welcome span {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Píldoras de estado */
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--text-muted);
+}
+
+.status-pill.ok {
+    color: var(--status-ok);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+.status-pill.ok .status-dot {
+    background-color: var(--status-ok);
+    box-shadow: 0 0 8px var(--status-ok);
+}
+
+.status-pill.err {
+    color: var(--status-err);
+    border-color: rgba(239, 68, 68, 0.35);
+}
+.status-pill.err .status-dot {
+    background-color: var(--status-err);
+}
+
+/* Botones */
+.btn {
+    padding: 9px 15px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.btn-primary {
+    width: 100%;
+    padding: 12px;
+    font-size: 0.95rem;
+    background-color: var(--accent-primary);
+    color: #ffffff;
+}
+
+[data-role="admin"] .btn-primary {
+    color: #141005;
+}
+
+[data-theme="light"][data-role="admin"] .btn-primary {
+    color: #ffffff;
+}
+
+.btn-primary:hover {
+    background-color: var(--accent-hover);
+    transform: translateY(-1px);
+}
+
+.btn-ghost {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border-color: var(--border-color);
+}
+
+.btn-ghost:hover {
+    border-color: var(--accent-primary);
+    background-color: var(--accent-soft);
+}
+
+/* Contenedor central de Login */
+.center-stage {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 24px 36px;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 410px;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+
+/* Barra superior de 4 colores Ludo */
+.ludo-ribbon {
+    height: 4px;
+    width: 100%;
+    background: linear-gradient(
+        90deg,
+        var(--ludo-red) 0% 25%,
+        var(--ludo-yellow) 25% 50%,
+        var(--ludo-green) 50% 75%,
+        var(--ludo-blue) 75% 100%
+    );
+}
+
+.login-body {
+    padding: 28px 30px 30px;
+}
+
+.role-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background-color: var(--accent-soft);
+    color: var(--accent-primary);
+    margin-bottom: 10px;
+}
+
+.login-body h2 {
+    font-size: 1.35rem;
+    margin-bottom: 6px;
+}
+
+.login-body p.subtitle {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    margin-bottom: 22px;
+}
+
+.form-group {
+    margin-bottom: 16px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+
+.form-control {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 0.94rem;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.form-control:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.network-box {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-color);
+}
+
+.network-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.network-row .form-control {
+    padding: 8px 12px;
+    font-family: Consolas, monospace;
+    font-size: 0.86rem;
+}
+
+.feedback-msg {
+    margin-top: 12px;
+    font-size: 0.83rem;
+    min-height: 18px;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+/* Espacio reservado para logo inferior */
+.logo-slot {
+    margin-top: 24px;
+    width: 100%;
+    max-width: 240px;
+    min-height: 68px;
+    border-radius: 12px;
+    border: 1px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    text-align: center;
+}
+
+.logo-slot img {
+    max-height: 52px;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+/* Contenedor de contraseña con botón dinámico Show/Hide */
+.password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-wrapper .form-control {
+    padding-right: 42px;
+}
+
+.toggle-password-btn {
+    position: absolute;
+    right: 10px;
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    border-radius: 7px;
+    transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.toggle-password-btn.visible {
+    display: inline-flex;
+}
+
+.toggle-password-btn:hover {
+    color: var(--text-primary);
+    background-color: var(--accent-soft);
+}
+
+.toggle-password-btn svg {
+    width: 18px;
+    height: 18px;
+    pointer-events: none;
+}
+
+/* Estados de validación y mensaje de error en rojo */
+.form-control.is-invalid {
+    border-color: var(--status-err);
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+}
+
+.feedback-msg {
+    margin-top: 14px;
+    font-size: 0.84rem;
+    min-height: 20px;
+    text-align: center;
+    color: var(--text-secondary);
+    transition: all 0.2s ease;
+}
+
+.feedback-msg.error {
+    color: var(--status-err);
+    font-weight: 600;
+    background-color: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    padding: 9px 12px;
+    border-radius: 10px;
+}
+
+.feedback-msg.success {
+    color: var(--status-ok);
+    font-weight: 600;
+}
+
+/* Elevación y compactación de la tarjeta de inicio de sesión */
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.center-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 30px;
+  padding-bottom: 8px;
+}
+
+.login-card {
+  max-width: 390px;
+}
+
+.login-body {
+  padding: 18px 24px 20px;
+}
+
+.login-body .role-badge {
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  font-size: 0.7rem;
+}
+
+.login-body h2 {
+  font-size: 1.32rem;
+  margin-bottom: 4px;
+}
+
+.login-body .subtitle {
+  font-size: 0.82rem;
+  margin-bottom: 14px;
+  line-height: 1.35;
+}
+
+.login-card .form-group {
+  margin-bottom: 11px;
+}
+
+.login-card .form-group label {
+  font-size: 0.78rem;
+  margin-bottom: 4px;
+}
+
+.login-card .form-control {
+  padding: 9px 12px;
+  font-size: 0.88rem;
+}
+
+.login-card .btn-primary {
+  padding: 10px 16px;
+  font-size: 0.9rem;
+}
+
+.login-card .network-box {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+
+.login-card .feedback-msg {
+  margin-top: 8px;
+  min-height: 16px;
+  font-size: 0.8rem;
+}
+
+/* Logo Circular LUDO LINK: tamaño grande, proporción 1:1 exacta, plano y estático */
+.logo-slot {
+  all: unset;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 14px auto 4px;
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  --logo-size: 320px; /* <-- Cambia SOLO este número para ajustar el tamaño a tu gusto */
+
+  width: var(--logo-size) !important;
+  height: var(--logo-size) !important;
+  min-width: var(--logo-size);
+  min-height: var(--logo-size);
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  border-radius: 50%;
+  background-color: #ffffff;
+  display: block;
+  box-shadow: none !important;
+  border: none !important;
+  transform: none !important;
+  transition: none !important;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Footer Institucional UCAB */
+.app-footer {
+  width: 100%;
+  padding: 10px 24px 14px;
+  text-align: center;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(15, 18, 38, 0.45);
+  backdrop-filter: blur(10px);
+  z-index: 10;
+}
+
+[data-theme="light"] .app-footer {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.app-footer .footer-title {
+  margin: 0 0 5px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.app-footer .footer-title strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.app-footer .footer-authors {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+/* =========================================================
+   ESPACIOS DE TRABAJO (ADMIN Y CLIENTE JUGADOR)
+   ========================================================= */
+
+.hidden { display: none !important; }
+
+.admin-workspace,
+.game-workspace {
+  width: 96%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 82px 16px 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 18px 22px;
+}
+
+.panel-box h3 {
+  margin: 0 0 12px;
+  font-size: 1.04rem;
+  color: var(--text-primary);
+}
+
+.room-top-bar {
+  padding: 16px 22px;
+}
+
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.btn-sm {
+  padding: 9px 15px;
+  font-size: 0.85rem;
+  border-radius: 10px;
+  width: auto;
+}
+
+.btn-ok { background: #16a34a; color: #fff; border: none; }
+.btn-ok:hover { background: #15803d; }
+
+.btn-danger { background: #dc2626; color: #fff; border: none; }
+.btn-danger:hover { background: #b91c1c; }
+
+.admin-columns {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.play-grid {
+  display: grid;
+  grid-template-columns: minmax(480px, 1.12fr) minmax(380px, 0.88fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.board-column-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.side-column-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 1040px) {
+  .admin-columns,
+  .play-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.inline-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.inline-form label {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.data-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.tag-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.tag-pill.red    { background: rgba(239, 68, 68, 0.22); color: #ef4444; }
+.tag-pill.blue   { background: rgba(59, 130, 246, 0.22); color: #3b82f6; }
+.tag-pill.yellow { background: rgba(250, 204, 21, 0.22); color: #eab308; }
+.tag-pill.green  { background: rgba(34, 197, 94, 0.22); color: #22c55e; }
+
+/* Nombres de jugadores coloreados según su ficha */
+.p-name {
+  font-weight: 800;
+}
+.p-color-red    { color: #ef4444; }
+.p-color-blue   { color: #3b82f6; }
+.p-color-yellow { color: #eab308; }
+.p-color-green  { color: #22c55e; }
+
+/* Selector desplegable de colores */
+.color-picker-select {
+  width: auto;
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.color-picker-select.sel-red    { color: #ef4444; }
+.color-picker-select.sel-blue   { color: #3b82f6; }
+.color-picker-select.sel-yellow { color: #eab308; }
+.color-picker-select.sel-green  { color: #22c55e; }
+
+.color-picker-select option {
+  font-weight: 800;
+  background: #131638;
+}
+.color-picker-select option[value="red"]    { color: #ef4444; }
+.color-picker-select option[value="blue"]   { color: #3b82f6; }
+.color-picker-select option[value="yellow"] { color: #eab308; }
+.color-picker-select option[value="green"]  { color: #22c55e; }
+
+/* Banner superior del tablero (solo estado y turno) */
+.turn-banner {
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--accent-soft);
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.turn-banner.my-turn {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+}
+
+.turn-banner-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+/* Historial comunitario de partida en lenguaje natural */
+.history-feed {
+  flex: 1;
+  min-height: 170px;
+  max-height: 230px;
+  overflow-y: auto;
+  background: rgba(10, 12, 28, 0.65);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+[data-theme="light"] .history-feed {
+  background: rgba(241, 245, 249, 0.85);
+}
+
+.history-item {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.history-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.history-time {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-right: 6px;
+}
+
+.log-console {
+  height: 180px;
+  overflow-y: auto;
+  background: rgba(10, 12, 28, 0.75);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-family: Consolas, monospace;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.log-err { color: #f87171; }
+.log-ok { color: #4ade80; }
+.log-evt { color: #38bdf8; }
+
+/* =========================================================
+   MODAL DE VICTORIA Y SERPENTINAS (LUDO LINK)
+   ========================================================= */
+
+.victory-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 9, 26, 0.78);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 9999;
+  animation: fadeInOverlay 0.28s ease-out;
+}
+
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10000;
+}
+
+.victory-card {
+  position: relative;
+  z-index: 10001;
+  background: #ffffff;
+  color: #0f172a;
+  width: 100%;
+  max-width: 540px;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.58);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  animation: victoryPopIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.victory-card-body {
+  padding: 26px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.victory-title {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0.4px;
+  color: #0f172a;
+  text-transform: uppercase;
+}
+
+/* Ajuste de contraste para el nombre amarillo sobre fondo blanco */
+.victory-title .p-color-yellow {
+  color: #d97706;
+  text-shadow: 0 1px 0 rgba(15, 23, 42, 0.15);
+}
+
+.victory-time-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.victory-artwork-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 4px 0;
+}
+
+.victory-artwork {
+  width: 100%;
+  max-width: 310px;
+  max-height: 310px;
+  object-fit: contain;
+  border-radius: 16px;
+}
+
+.victory-close-btn {
+  margin-top: 4px;
+  padding: 11px 26px;
+  width: auto;
+  border-radius: 12px;
+  font-size: 0.92rem;
+}
+
+@keyframes fadeInOverlay {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes victoryPopIn {
+  0%   { opacity: 0; transform: scale(0.82) translateY(18px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* =========================================================
+   CONTROLES DE ADMINISTRADOR Y MONITOR TV DE VICTORIA
+   ========================================================= */
+
+/* Píldora del dado con el mismo estilo azul neón / blanco del dado activo */
+.tag-pill.dice-neon {
+  background: linear-gradient(145deg, #ffffff, #e0e7ff);
+  color: #312e81;
+  border: 1.5px solid #818cf8;
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.72), inset 0 1px 3px rgba(255, 255, 255, 0.9);
+  font-weight: 800;
+}
+
+/* Botones de mantener presionado (Reestablecer partida / Cerrar sala) */
+.hold-btn {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  transition: border-color 0.2s ease, transform 0.12s ease;
+}
+
+.hold-btn:active {
+  transform: scale(0.98);
+}
+
+.hold-btn .hold-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 0%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hold-btn .hold-label {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+/* Variante Naranja / Amarillo Anaranjado (Reestablecer partida) */
+.hold-btn.hold-orange.holding {
+  border-color: #f97316;
+}
+
+.hold-btn.hold-orange .hold-fill {
+  background: linear-gradient(90deg, #f59e0b, #f97316);
+}
+
+/* Variante Roja de la paleta (Cerrar sala) */
+.hold-btn.hold-red.holding {
+  border-color: #ef4444;
+}
+
+.hold-btn.hold-red .hold-fill {
+  background: linear-gradient(90deg, #ef4444, #dc2626);
+}
+
+.hold-btn.holding .hold-label {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* Contenedor tipo televisor para el tablero monitor del administrador */
+.monitor-tv-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.monitor-victory-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 9, 26, 0.8);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 20;
+  animation: fadeInOverlay 0.25s ease-out;
+}
+
+.monitor-confetti-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 21;
+}
+
+.monitor-victory-card {
+  position: relative;
+  z-index: 22;
+  background: #ffffff;
+  color: #0f172a;
+  width: 100%;
+  max-width: 390px;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  animation: victoryPopIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.monitor-victory-body {
+  padding: 16px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.monitor-victory-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1.25;
+  color: #0f172a;
+  text-transform: uppercase;
+}
+
+.monitor-victory-title .p-color-yellow {
+  color: #d97706;
+  text-shadow: 0 1px 0 rgba(15, 23, 42, 0.15);
+}
+
+.monitor-victory-art-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 2px 0;
+}
+
+.monitor-victory-art {
+  width: 100%;
+  max-width: 185px;
+  max-height: 185px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+/* =========================================================
+   ESTADOS DESACTIVADOS, AVISOS ADMIN Y MODALES DE NOTIFICACIÓN
+   ========================================================= */
+
+/* Botones desactivados sin color y sin interacción */
+.btn:disabled,
+.btn-ok:disabled,
+.btn-danger:disabled,
+.btn-primary:disabled {
+  background: rgba(148, 163, 184, 0.14) !important;
+  color: var(--text-muted) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  opacity: 0.55;
+  cursor: not-allowed !important;
+}
+
+.btn:disabled:hover,
+.btn-ok:disabled:hover,
+.btn-danger:disabled:hover {
+  background: rgba(148, 163, 184, 0.14) !important;
+  filter: none !important;
+  transform: none !important;
+}
+
+/* Aviso rápido en la consola del Administrador */
+.admin-toast {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: fadeInOverlay 0.2s ease-out;
+}
+
+.admin-toast.toast-green {
+  background: rgba(22, 163, 74, 0.2);
+  border: 1px solid #22c55e;
+  color: #4ade80;
+}
+
+[data-theme="light"] .admin-toast.toast-green {
+  color: #15803d;
+}
+
+.admin-toast.toast-red {
+  background: rgba(220, 38, 38, 0.2);
+  border: 1px solid #ef4444;
+  color: #f87171;
+}
+
+[data-theme="light"] .admin-toast.toast-red {
+  color: #b91c1c;
+}
+
+.admin-toast.toast-orange {
+  background: rgba(249, 115, 22, 0.22);
+  border: 1px solid #f97316;
+  color: #fb923c;
+}
+
+[data-theme="light"] .admin-toast.toast-orange {
+  color: #c2410c;
+}
+
+/* Tarjetas modales de estado en Cliente (Pausa, Reinicio, Expulsión) */
+.notice-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 9, 26, 0.84);
+  backdrop-filter: blur(7px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 9998;
+  animation: fadeInOverlay 0.25s ease-out;
+}
+
+.notice-card {
+  background: #ffffff;
+  color: #0f172a;
+  width: 100%;
+  max-width: 480px;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 28px 65px rgba(0, 0, 0, 0.6);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  animation: victoryPopIn 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.notice-card-body {
+  padding: 30px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.notice-pill {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.notice-pill.pause  { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.notice-pill.reset  { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+.notice-pill.kicked { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+
+.notice-title {
+  margin: 0;
+  font-size: 1.42rem;
+  font-weight: 900;
+  color: #0f172a;
+  text-transform: uppercase;
+  line-height: 1.25;
+}
+
+.notice-text {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: #475569;
+  font-weight: 500;
+}
+
+.notice-wait-indicator {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #64748b;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f1f5f9;
+}
+
+.notice-timer-track {
+  width: 100%;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.notice-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #3b82f6, #6366f1);
+  border-radius: 999px;
+  transform-origin: left center;
+}
+
+@keyframes shrinkNoticeTimer {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+
+/* Botón amarillo de reanudación (▶ Reanudar Partida) */
+.btn-warn {
+  background: #facc15;
+  color: #0f172a;
+  font-weight: 800;
+  border: 1px solid #eab308;
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.35);
+}
+
+.btn-warn:hover:not(:disabled) {
+  background: #fde047;
+  transform: translateY(-1px);
+}

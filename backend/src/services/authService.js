@@ -33,12 +33,16 @@ export class AuthService {
 
     const user = await this.userRepository.findByLogin(trimmedLogin);
     if (!user) {
-      throw new ApiError(401, 'Credenciales inválidas', 'INVALID_CREDENTIALS');
+      const err = new ApiError(401, 'El nombre de usuario no está registrado', 'USER_NOT_FOUND');
+      err.field = 'login';
+      throw err;
     }
 
     const isValid = await verifyPassword(rawClave, user.clave);
     if (!isValid) {
-      throw new ApiError(401, 'Credenciales inválidas', 'INVALID_CREDENTIALS');
+      const err = new ApiError(401, 'Contraseña incorrecta', 'INVALID_PASSWORD');
+      err.field = 'clave';
+      throw err;
     }
 
     const token = jwt.sign(

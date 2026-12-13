@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="es" data-role="admin">
+<head>
+  <meta charset="UTF-8" />
+  <title>LUDO LINK — Consola de Administración</title>
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <link rel="stylesheet" href="../shared/board.css" />
+</head>
+<body>
+  <div class="cursor-glow" id="cursorGlow"></div>
+
+  <header class="floating-header">
+    <div class="brand-welcome">
+      <h1>Bienvenido a LUDO LINK</h1>
+      <span id="hostIpLabel">Detectando interfaz de red local...</span>
+    </div>
+
+    <div class="header-actions">
+      <div id="serverStatusPill" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="serverStatusText">Iniciando...</span>
+      </div>
+      <div id="socketStatusPill" class="status-pill hidden">
+        <span class="status-dot"></span>
+        <span id="socketStatusText">Monitor: OFF</span>
+      </div>
+      <button id="simBtn" class="btn btn-ghost" title="Abrir modo de prueba local">Simulador 3-Jugadores</button>
+      <button id="themeToggle" class="btn btn-ghost">☀️ Claro</button>
+    </div>
+  </header>
+
+  <!-- VISTA 1: LOGIN DE ADMINISTRADOR -->
+  <main class="center-stage" id="loginStage">
+    <section class="login-card">
+      <div class="ludo-ribbon"></div>
+      <div class="login-body">
+        <span class="role-badge">Consola de Administración</span>
+        <h2>Acceso al Panel Host</h2>
+        <p class="subtitle">Ingresa tus credenciales para gestionar usuarios y controlar la partida.</p>
+
+        <form id="adminLoginForm" novalidate>
+          <div class="form-group">
+            <label for="adminUser">Usuario Administrador</label>
+            <input id="adminUser" class="form-control" type="text" value="admin" required autocomplete="off" />
+          </div>
+
+          <div class="form-group">
+            <label for="adminPass">Contraseña</label>
+            <div class="password-wrapper">
+              <input id="adminPass" class="form-control" type="password" placeholder="••••••••" required />
+              <button type="button" id="toggleAdminPass" class="toggle-password-btn" aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="adminSubmitBtn" class="btn btn-primary">Iniciar Sesión Admin</button>
+        </form>
+
+        <div id="loginFeedback" class="feedback-msg"></div>
+      </div>
+    </section>
+
+    <div class="logo-slot" id="logoContainer">
+      <img src="../shared/logo-ludo-link.png" alt="Logo LUDO LINK" class="brand-logo" />
+    </div>
+  </main>
+
+  <!-- VISTA 2: PANEL DE ADMINISTRACIÓN FUNCIONAL -->
+  <section class="admin-workspace hidden" id="adminWorkspace">
+    <!-- Control de Partida -->
+    <div class="panel-box">
+      <div class="toolbar-row" style="margin-bottom: 12px;">
+        <div class="btn-group">
+          <h3 style="margin: 0;">Control de Partida</h3>
+          <span id="statusBadge" class="tag-pill">EN ESPERA</span>
+          <span id="turnBadge" class="tag-pill">Turno: -</span>
+          <span id="diceBadge" class="tag-pill dice-neon">Dado: -</span>
+        </div>
+        <div class="btn-group">
+          <button id="btnStart" class="btn btn-sm btn-ok">▶ Iniciar Partida</button>
+          <button id="btnStop" class="btn btn-sm btn-danger" disabled>■ Detener Partida</button>
+          <button id="btnResetKeep" type="button" class="btn btn-sm hold-btn hold-orange" title="Mantén presionado para reestablecer el tablero manteniendo a los jugadores">
+            <span class="hold-fill"></span>
+            <span class="hold-label">↺ Reestablecer partida</span>
+          </button>
+          <button id="btnResetClear" type="button" class="btn btn-sm hold-btn hold-red" title="Mantén presionado para expulsar a los jugadores y vaciar la sala">
+            <span class="hold-fill"></span>
+            <span class="hold-label">✕ Cerrar sala</span>
+          </button>
+          <button id="btnLogout" class="btn btn-sm btn-ghost">Cerrar Sesión</button>
+        </div>
+      </div>
+
+      <!-- Aviso rápido de estado para acciones del administrador -->
+      <div id="adminActionToast" class="admin-toast hidden" role="status"></div>
+
+      <table class="data-table">
+        <thead>
+          <tr><th>Jugador en Sala</th><th>Nombre</th><th>Color</th><th>ACTIVO</th><th>Meta</th><th>Capturas</th></tr>
+        </thead>
+        <tbody id="roomPlayersBody">
+          <tr><td colspan="6" style="color:var(--text-muted);">Esperando jugadores (mínimo 2, máximo 4)...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="admin-columns">
+      <!-- Izquierda: Usuarios + Historial -->
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="panel-box">
+          <h3>Registrar Nuevo Usuario</h3>
+          <form id="createUserForm" class="inline-form">
+            <div>
+              <label for="uNombre">Nombre</label>
+              <input id="uNombre" class="form-control" type="text" placeholder="Ana" required />
+            </div>
+            <div>
+              <label for="uApellido">Apellido</label>
+              <input id="uApellido" class="form-control" type="text" placeholder="Gómez" required />
+            </div>
+            <div>
+              <label for="uLogin">Login (mín. 3)</label>
+              <input id="uLogin" class="form-control" type="text" placeholder="anag" minlength="3" required />
+            </div>
+            <div>
+              <label for="uClave">Clave (mín. 4)</label>
+              <input id="uClave" class="form-control" type="password" placeholder="1234" minlength="4" required />
+            </div>
+            <div>
+              <label for="uRol">Rol</label>
+              <select id="uRol" class="form-control">
+                <option value="player">Jugador</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary btn-sm" style="width: 100%; padding: 9px;">+ Crear</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-box">
+          <div class="toolbar-row" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">Usuarios Registrados</h3>
+            <button id="btnRefreshUsers" class="btn btn-ghost btn-sm">Actualizar</button>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Login</th><th>Nombre Completo</th><th>Rol</th><th>Acción</th></tr>
+            </thead>
+            <tbody id="usersBody">
+              <tr><td colspan="4" style="color:var(--text-muted);">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel-box">
+          <div class="toolbar-row" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">Historial de Partidas</h3>
+            <button id="btnRefreshHistory" class="btn btn-ghost btn-sm">Actualizar</button>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr><th>Estado</th><th>Ganador</th><th>Turnos</th><th>Fin</th></tr>
+            </thead>
+            <tbody id="matchesBody">
+              <tr><td colspan="4" style="color:var(--text-muted);">Sin partidas registradas</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Derecha: Tablero Monitor (tipo Televisor) + Log -->
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="panel-box monitor-tv-card" id="adminMonitorCard">
+          <h3>Tablero en Tiempo Real (Monitor)</h3>
+          <div class="board-wrap">
+            <div class="ludo-board" id="adminBoard"></div>
+          </div>
+
+          <!-- Aviso de victoria y serpentinas contenidos dentro del monitor -->
+          <div class="monitor-victory-overlay hidden" id="adminVictoryOverlay" role="dialog" aria-labelledby="adminVictoryTitle">
+            <canvas class="monitor-confetti-canvas" id="adminConfettiCanvas"></canvas>
+            <div class="monitor-victory-card">
+              <div class="ludo-ribbon"></div>
+              <div class="monitor-victory-body">
+                <h4 class="monitor-victory-title" id="adminVictoryTitle">
+                  FELICIDADES <span class="p-name">JUGADOR</span> USTED ES EL CAMPEÓN DEL LUDO
+                </h4>
+                <div class="victory-time-badge" id="adminVictoryDuration">Tiempo de partida: 00 min 00 seg</div>
+                <div class="monitor-victory-art-wrap">
+                  <img id="adminVictoryImage" class="monitor-victory-art" src="../shared/rojo-ganador.png" alt="Campeón de LUDO LINK" />
+                </div>
+                <button type="button" id="btnCloseAdminVictory" class="btn btn-primary btn-sm">Cerrar aviso</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div class="toolbar-row" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">Registro del Servidor / Red</h3>
+            <button id="btnClearLog" class="btn btn-ghost btn-sm">Limpiar</button>
+          </div>
+          <div class="log-console" id="logBox"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="app-footer">
+    <p class="footer-title">
+      Sistema <strong>LUDO LINK</strong> desarrollado por estudiantes de la Universidad Católica Andrés Bello para la materia de Redes de Comunicación de Datos
+    </p>
+    <div class="footer-authors">
+      <span>Ing. Antias Manuel</span>
+      <span>Ing. Bastardo Aarón</span>
+      <span>Ing. Moreno Sofia</span>
+    </div>
+  </footer>
+
+  <script src="../shared/ludo-shared.js"></script>
+  <script src="../shared/ludo-audio.js"></script>
+  <script>
+    const BACKEND_LOCAL_URL = 'http://127.0.0.1:3000';
+
+    const COLOR_NAMES_ES = {
+      red: 'Rojo',
+      blue: 'Azul',
+      yellow: 'Amarillo',
+      green: 'Verde'
+    };
+
+    const WINNER_IMAGES = {
+      red: '../shared/rojo-ganador.png',
+      green: '../shared/verde-ganador.png',
+      blue: '../shared/azul-ganador.png',
+      yellow: '../shared/amarillo-ganador.jpeg'
+    };
+
+    const EYE_OPEN_SVG = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </svg>`;
+    const EYE_OFF_SVG = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+        <line x1="1" y1="1" x2="23" y2="23"></line>
+      </svg>`;
+
+    const adminState = {
+      token: null,
+      adminUser: null,
+      socket: null,
+      gameState: null,
+      matchStartedAt: null,
+      confettiAnimId: null,
+      toastTimer: null
+    };
+
+    document.addEventListener('mousemove', (e) => {
+      document.documentElement.style.setProperty('--mouse-x', `${e.clientX}px`);
+      document.documentElement.style.setProperty('--mouse-y', `${e.clientY}px`);
+    });
+
+    const root = document.documentElement;
+    const toggleBtn = document.getElementById('themeToggle');
+    if (localStorage.getItem('ludo-theme') === 'light') {
+      root.setAttribute('data-theme', 'light');
+      toggleBtn.textContent = '🌙 Índigo';
+    }
+    toggleBtn.addEventListener('click', () => {
+      const isLight = root.getAttribute('data-theme') === 'light';
+      if (isLight) {
+        root.removeAttribute('data-theme');
+        localStorage.setItem('ludo-theme', 'indigo');
+        toggleBtn.textContent = '☀️ Claro';
+      } else {
+        root.setAttribute('data-theme', 'light');
+        localStorage.setItem('ludo-theme', 'light');
+        toggleBtn.textContent = '🌙 Índigo';
+      }
+    });
+
+    document.getElementById('simBtn').addEventListener('click', () => {
+      window.open(`${BACKEND_LOCAL_URL}/index.html`, '_blank', 'width=1280,height=840');
+    });
+
+    function showAdminToast(message, variant = 'green', durationMs = 3200) {
+      const toastEl = document.getElementById('adminActionToast');
+      if (!toastEl) return;
+      if (adminState.toastTimer) {
+        clearTimeout(adminState.toastTimer);
+        adminState.toastTimer = null;
+      }
+      toastEl.textContent = message;
+      toastEl.className = `admin-toast toast-${variant}`;
+      adminState.toastTimer = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, durationMs);
+    }
+
+    const adminUserInput = document.getElementById('adminUser');
+    const adminPassInput = document.getElementById('adminPass');
+    const toggleAdminPassBtn = document.getElementById('toggleAdminPass');
+    const feedbackEl = document.getElementById('loginFeedback');
+
+    function setFeedback(msg, type = 'info') {
+      feedbackEl.textContent = msg;
+      feedbackEl.className = 'feedback-msg' + (type !== 'info' ? ` ${type}` : '');
+    }
+
+    adminUserInput.addEventListener('input', () => {
+      adminUserInput.classList.remove('is-invalid');
+      if (feedbackEl.classList.contains('error')) setFeedback('');
+    });
+
+    adminPassInput.addEventListener('input', () => {
+      adminPassInput.classList.remove('is-invalid');
+      if (feedbackEl.classList.contains('error')) setFeedback('');
+      if (adminPassInput.value.length > 0) {
+        toggleAdminPassBtn.classList.add('visible');
+      } else {
+        toggleAdminPassBtn.classList.remove('visible');
+        adminPassInput.type = 'password';
+        toggleAdminPassBtn.innerHTML = EYE_OPEN_SVG;
+      }
+    });
+
+    toggleAdminPassBtn.addEventListener('click', () => {
+      const isHidden = adminPassInput.type === 'password';
+      adminPassInput.type = isHidden ? 'text' : 'password';
+      toggleAdminPassBtn.innerHTML = isHidden ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      adminPassInput.focus();
+    });
+
+    async function checkLocalHealth(retries = 4) {
+      const pill = document.getElementById('serverStatusPill');
+      const text = document.getElementById('serverStatusText');
+      const start = performance.now();
+
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(`${BACKEND_LOCAL_URL}/api/health`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const ms = Math.round(performance.now() - start);
+          pill.className = 'status-pill ok';
+          text.textContent = `Servidor OK (${ms} ms)`;
+          return;
+        } catch {
+          if (i < retries - 1) await new Promise((r) => setTimeout(r, 350));
+        }
+      }
+      pill.className = 'status-pill err';
+      text.textContent = 'Servidor Detenido';
+    }
+
+    if (window.ludoDesktop) {
+      window.ludoDesktop.getSystemInfo().then((info) => {
+        const ipLabel = document.getElementById('hostIpLabel');
+        const primaryIp = info.ips[0]?.address || '127.0.0.1';
+        ipLabel.textContent = `Host LAN activo en IP: ${primaryIp} • Puerto ${info.serverStatus?.port || 3000}`;
+
+        if (info.serverStatus && !info.serverStatus.running) {
+          const pill = document.getElementById('serverStatusPill');
+          const text = document.getElementById('serverStatusText');
+          pill.className = 'status-pill err';
+          text.textContent = 'Error al iniciar';
+          setFeedback(`Error interno del backend: ${info.serverStatus.error}`, 'error');
+          return;
+        }
+        checkLocalHealth();
+      });
+    } else {
+      checkLocalHealth();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatMatchDuration(ms) {
+      const totalSec = Math.max(1, Math.floor(ms / 1000));
+      const hours = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      if (hours > 0) {
+        return `${hours} h ${pad(mins)} min ${pad(secs)} seg`;
+      }
+      return `${pad(mins)} min ${pad(secs)} seg`;
+    }
+
+    function startMonitorVictoryStreamers() {
+      stopMonitorVictoryStreamers();
+      const canvas = document.getElementById('adminConfettiCanvas');
+      const container = document.getElementById('adminMonitorCard');
+      if (!canvas || !container) return;
+      const ctx = canvas.getContext('2d');
+
+      const syncCanvasSize = () => {
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+      };
+      syncCanvasSize();
+
+      const palette = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f59e0b', '#a855f7'];
+      const pieces = Array.from({ length: 65 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height,
+        w: 5 + Math.random() * 4,
+        h: 10 + Math.random() * 10,
+        speedY: 1.8 + Math.random() * 2.5,
+        swayAmp: 0.9 + Math.random() * 1.5,
+        swayFreq: 0.025 + Math.random() * 0.03,
+        phase: Math.random() * Math.PI * 2,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.14,
+        isRibbon: Math.random() > 0.42,
+        color: palette[Math.floor(Math.random() * palette.length)]
+      }));
+
+      let frame = 0;
+      function draw() {
+        frame++;
+        if (canvas.width !== container.clientWidth || canvas.height !== container.clientHeight) {
+          syncCanvasSize();
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (const p of pieces) {
+          p.y += p.speedY;
+          p.x += Math.sin(frame * p.swayFreq + p.phase) * p.swayAmp;
+          p.angle += p.spin;
+
+          if (p.y > canvas.height + 16) {
+            p.y = -18;
+            p.x = Math.random() * canvas.width;
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = p.color;
+
+          if (p.isRibbon) {
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, -p.h * 0.6);
+            ctx.quadraticCurveTo(5, -p.h * 0.2, 0, 0);
+            ctx.quadraticCurveTo(-5, p.h * 0.2, 0, p.h * 0.6);
+            ctx.stroke();
+          } else {
+            ctx.fillRect(-p.w / 2, -p.h / 4, p.w, p.h / 2);
+          }
+          ctx.restore();
+        }
+
+        adminState.confettiAnimId = requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+
+    function stopMonitorVictoryStreamers() {
+      if (adminState.confettiAnimId) {
+        cancelAnimationFrame(adminState.confettiAnimId);
+        adminState.confettiAnimId = null;
+      }
+      const canvas = document.getElementById('adminConfettiCanvas');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    function showMonitorVictoryModal(winner, gs) {
+      const overlay = document.getElementById('adminVictoryOverlay');
+      const titleEl = document.getElementById('adminVictoryTitle');
+      const durationEl = document.getElementById('adminVictoryDuration');
+      const imgEl = document.getElementById('adminVictoryImage');
+
+      const color = winner?.color || 'red';
+      const playerObj = gs?.players?.find((p) => p.userId === winner?.userId || p.color === color);
+      const winnerName = (playerObj?.nombre || winner?.login || 'JUGADOR').toUpperCase();
+
+      titleEl.innerHTML = `FELICIDADES <strong class="p-name p-color-${escapeHtml(color)}">${escapeHtml(winnerName)}</strong> USTED ES EL CAMPEÓN DEL LUDO`;
+
+      const startTs = gs?.startedAt ? new Date(gs.startedAt).getTime() : adminState.matchStartedAt;
+      const endTs = gs?.endedAt ? new Date(gs.endedAt).getTime() : Date.now();
+      const elapsedMs = startTs && !Number.isNaN(startTs) ? Math.max(1000, endTs - startTs) : 0;
+      durationEl.textContent = `Tiempo de partida: ${formatMatchDuration(elapsedMs)}`;
+
+      imgEl.onerror = () => {
+        if (color === 'yellow' && imgEl.src.endsWith('.jpeg')) {
+          imgEl.src = '../shared/amarillo-ganador.png';
+        }
+      };
+      imgEl.src = WINNER_IMAGES[color] || WINNER_IMAGES.red;
+
+      overlay.classList.remove('hidden');
+      startMonitorVictoryStreamers();
+    }
+
+    function closeMonitorVictoryModal() {
+      document.getElementById('adminVictoryOverlay').classList.add('hidden');
+      stopMonitorVictoryStreamers();
+    }
+
+    document.getElementById('btnCloseAdminVictory').addEventListener('click', closeMonitorVictoryModal);
+
+    function setupHoldButton(buttonEl, onComplete, holdDurationMs = 1350, releaseDrainMs = 300) {
+      const fillEl = buttonEl.querySelector('.hold-fill');
+      let progress = 0;
+      let isHolding = false;
+      let triggered = false;
+      let lastTs = null;
+      let rafId = null;
+
+      function step(ts) {
+        if (lastTs === null) lastTs = ts;
+        const dt = ts - lastTs;
+        lastTs = ts;
+
+        if (isHolding) {
+          progress = Math.min(1, progress + dt / holdDurationMs);
+          fillEl.style.width = `${progress * 100}%`;
+
+          if (progress >= 1 && !triggered) {
+            triggered = true;
+            isHolding = false;
+            buttonEl.classList.remove('holding');
+            onComplete();
+            setTimeout(() => {
+              progress = 0;
+              fillEl.style.width = '0%';
+              triggered = false;
+            }, 220);
+            rafId = null;
+            return;
+          }
+          rafId = requestAnimationFrame(step);
+        } else {
+          progress = Math.max(0, progress - dt / releaseDrainMs);
+          fillEl.style.width = `${progress * 100}%`;
+
+          if (progress > 0) {
+            rafId = requestAnimationFrame(step);
+          } else {
+            buttonEl.classList.remove('holding');
+            rafId = null;
+          }
+        }
+      }
+
+      function startHold(e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (triggered) return;
+        isHolding = true;
+        lastTs = null;
+        buttonEl.classList.add('holding');
+        if (!rafId) rafId = requestAnimationFrame(step);
+      }
+
+      function cancelHold() {
+        if (!isHolding) return;
+        isHolding = false;
+        lastTs = null;
+        if (!rafId && progress > 0) {
+          rafId = requestAnimationFrame(step);
+        }
+      }
+
+      buttonEl.addEventListener('pointerdown', startHold);
+      buttonEl.addEventListener('pointerup', cancelHold);
+      buttonEl.addEventListener('pointerleave', cancelHold);
+      buttonEl.addEventListener('pointercancel', cancelHold);
+    }
+
+    function log(msg, type = 'info') {
+      const box = document.getElementById('logBox');
+      if (!box) return;
+      const div = document.createElement('div');
+      div.className = type === 'err' ? 'log-err' : type === 'ok' ? 'log-ok' : type === 'evt' ? 'log-evt' : '';
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function api(method, endpoint, body) {
+      try {
+        const res = await fetch(`${BACKEND_LOCAL_URL}${endpoint}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(adminState.token ? { Authorization: `Bearer ${adminState.token}` } : {})
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          log(`REST ${method} ${endpoint} -> ${res.status}: ${json?.error?.message || 'Error'}`, 'err');
+        } else {
+          log(`REST ${method} ${endpoint} -> ${res.status} OK`, 'ok');
+        }
+        return { ok: res.ok, status: res.status, json };
+      } catch (err) {
+        log(`REST ${method} ${endpoint} ERROR DE RED: ${err.message}`, 'err');
+        return { ok: false, status: 0, json: null };
+      }
+    }
+
+    function loadSocketIoClient(baseUrl) {
+      return new Promise((resolve, reject) => {
+        if (typeof window.io === 'function') return resolve();
+        const script = document.createElement('script');
+        script.src = `${baseUrl}/socket.io/socket.io.js`;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('No se pudo cargar socket.io.js del servidor'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function connectMonitorSocket() {
+      await loadSocketIoClient(BACKEND_LOCAL_URL);
+      if (adminState.socket) adminState.socket.disconnect();
+
+      const socket = window.io(BACKEND_LOCAL_URL, { auth: { token: adminState.token } });
+      adminState.socket = socket;
+
+      const sPill = document.getElementById('socketStatusPill');
+      const sText = document.getElementById('socketStatusText');
+      sPill.classList.remove('hidden');
+
+      socket.on('connect', () => {
+        sPill.className = 'status-pill ok';
+        sText.textContent = 'Monitor: ON';
+        log(`Monitor Socket conectado (${socket.id})`, 'ok');
+      });
+
+      socket.on('disconnect', () => {
+        sPill.className = 'status-pill err';
+        sText.textContent = 'Monitor: OFF';
+      });
+
+      socket.on('game:state', (gs) => {
+        if (gs?.status === 'playing' && !adminState.matchStartedAt) {
+          adminState.matchStartedAt = gs.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
+        }
+        if (gs?.status === 'waiting') {
+          adminState.matchStartedAt = null;
+          closeMonitorVictoryModal();
+        }
+        adminState.gameState = gs;
+        renderGame();
+      });
+
+      socket.on('game:started', (gs) => {
+        if (!adminState.matchStartedAt) {
+          adminState.matchStartedAt = gs?.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
+        }
+        closeMonitorVictoryModal();
+        log('BROADCAST game:started', 'evt');
+      });
+
+      socket.on('game:diceRolled', (ev) => log(`DADO [${ev.login}] -> ${ev.diceValue}`, 'evt'));
+      socket.on('game:tokenMoved', (ev) => log(`MOV [${ev.login}] Ficha #${ev.tokenId} -> ${ev.to.zone}(${ev.to.progress})`, 'evt'));
+
+      socket.on('game:finished', (ev) => {
+        if (ev.state) adminState.gameState = ev.state;
+        const winnerObj = ev.winner || adminState.gameState?.winner;
+        log(`PARTIDA FINALIZADA — Ganador: ${winnerObj?.login}`, 'ok');
+        window.LudoAudio?.playVictory();
+        showMonitorVictoryModal(winnerObj, ev.state || adminState.gameState);
+        renderGame();
+        loadMatches();
+      });
+
+      socket.on('game:stopped', () => {
+        log('PARTIDA EN PAUSA', 'info');
+      });
+    }
+
+    async function loadUsers() {
+      const res = await api('GET', '/api/users');
+      if (!res.ok) return;
+      const users = res.json.data.users || [];
+      const tbody = document.getElementById('usersBody');
+      if (!users.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);">Sin usuarios</td></tr>';
+        return;
+      }
+      tbody.innerHTML = users.map((u) => {
+        const isAdmin = u.rol === 'admin';
+        const roleLabel = isAdmin ? 'Admin' : 'Jugador';
+        const roleClass = isAdmin ? 'yellow' : 'blue';
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.login)}</strong></td>
+            <td>${escapeHtml(u.nombre)} ${escapeHtml(u.apellido)}</td>
+            <td><span class="tag-pill ${roleClass}">${roleLabel}</span></td>
+            <td>
+              ${u.id === adminState.adminUser?.id
+                ? '<span style="color:var(--text-muted); font-size:0.78rem;">(Actual)</span>'
+                : `<button class="btn btn-danger btn-sm" data-del="${u.id}">Borrar</button>`}
+            </td>
+          </tr>`;
+      }).join('');
+
+      tbody.querySelectorAll('button[data-del]').forEach((btn) => {
+        btn.onclick = async () => {
+          const delRes = await api('DELETE', `/api/users/${btn.dataset.del}`);
+          if (delRes.ok) loadUsers();
+        };
+      });
+    }
+
+    async function loadMatches() {
+      const res = await api('GET', '/api/scores/matches?limit=10');
+      if (!res.ok) return;
+      const matches = res.json.data.matches || [];
+      const tbody = document.getElementById('matchesBody');
+      if (!matches.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);">Sin partidas registradas</td></tr>';
+        return;
+      }
+      tbody.innerHTML = matches.map((m) => `
+        <tr>
+          <td><span class="tag-pill ${m.status === 'finished' ? 'green' : 'red'}">${m.status === 'finished' ? 'Finalizada' : 'Detenida'}</span></td>
+          <td>${m.winner ? `${escapeHtml(m.winner.login)} (${COLOR_NAMES_ES[m.winner.color] || m.winner.color})` : '-'}</td>
+          <td>${m.totalTurns ?? 0}</td>
+          <td>${m.endedAt ? new Date(m.endedAt).toLocaleTimeString() : '-'}</td>
+        </tr>`).join('');
+    }
+
+    function renderGame() {
+      const gs = adminState.gameState;
+      const statusBadge = document.getElementById('statusBadge');
+      const turnBadge = document.getElementById('turnBadge');
+      const diceBadge = document.getElementById('diceBadge');
+      const btnStart = document.getElementById('btnStart');
+      const btnStop = document.getElementById('btnStop');
+
+      const statusVal = gs?.status || 'waiting';
+      const isWaiting = statusVal === 'waiting';
+      const isPlaying = statusVal === 'playing';
+      const isStopped = statusVal === 'stopped';
+
+      // Botón Iniciar Partida: habilitado únicamente al iniciar una sala nueva (waiting)
+      btnStart.disabled = !isWaiting;
+
+      // Botón dual: Detener Partida (rojo) <-> Reanudar Partida (amarillo)
+      if (isPlaying) {
+        btnStop.disabled = false;
+        btnStop.className = 'btn btn-sm btn-danger';
+        btnStop.textContent = '■ Detener Partida';
+      } else if (isStopped) {
+        btnStop.disabled = false;
+        btnStop.className = 'btn btn-sm btn-warn';
+        btnStop.textContent = '▶ Reanudar Partida';
+      } else {
+        btnStop.disabled = true;
+        btnStop.className = 'btn btn-sm btn-danger';
+        btnStop.textContent = '■ Detener Partida';
+      }
+
+      if (isPlaying) {
+        statusBadge.textContent = 'En partida';
+        statusBadge.className = 'tag-pill green';
+      } else if (statusVal === 'finished') {
+        statusBadge.textContent = 'Finalizada';
+        statusBadge.className = 'tag-pill blue';
+      } else if (isStopped) {
+        statusBadge.textContent = 'Detenida';
+        statusBadge.className = 'tag-pill red';
+      } else {
+        statusBadge.textContent = 'En espera';
+        statusBadge.className = 'tag-pill';
+      }
+
+      if (gs?.currentTurn) {
+        const turnColor = gs.currentTurn.color || '';
+        const phaseTxt = gs.currentTurn.phase === 'roll' ? 'Dado' : gs.currentTurn.phase === 'move' ? 'Mover' : 'Pausa';
+        turnBadge.textContent = `Turno: ${gs.currentTurn.login} (${phaseTxt})`;
+        turnBadge.className = `tag-pill ${turnColor}`;
+      } else {
+        turnBadge.textContent = 'Turno: -';
+        turnBadge.className = 'tag-pill';
+      }
+
+      diceBadge.textContent = `Dado: ${gs?.lastDiceValue ?? '-'}`;
+      diceBadge.className = 'tag-pill dice-neon';
+
+      const players = gs?.players || [];
+      const tbody = document.getElementById('roomPlayersBody');
+      if (!players.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--text-muted);">Esperando jugadores (mínimo 2, máximo 4)...</td></tr>';
+      } else {
+        tbody.innerHTML = players.map((p) => `
+          <tr>
+            <td><strong>${escapeHtml(p.login)}</strong></td>
+            <td>${escapeHtml(p.nombre || '')} ${escapeHtml(p.apellido || '')}</td>
+            <td><span class="tag-pill ${p.color}">${COLOR_NAMES_ES[p.color] || p.color}</span></td>
+            <td><span class="tag-pill ${p.connected ? 'green' : 'red'}">${p.connected ? 'ON' : 'OFF'}</span></td>
+            <td>${p.tokensFinished}/4</td>
+            <td>${p.captures}</td>
+          </tr>`).join('');
+      }
+
+      if (window.LudoBoard) {
+        window.LudoBoard.render(document.getElementById('adminBoard'), gs);
+      }
+    }
+
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      adminUserInput.classList.remove('is-invalid');
+      adminPassInput.classList.remove('is-invalid');
+      setFeedback('');
+
+      const login = adminUserInput.value.trim();
+      const clave = adminPassInput.value;
+
+      if (!login) {
+        adminUserInput.classList.add('is-invalid');
+        setFeedback('Ingresa el usuario administrador.', 'error');
+        return;
+      }
+      if (!clave) {
+        adminPassInput.classList.add('is-invalid');
+        setFeedback('Ingresa la contraseña.', 'error');
+        return;
+      }
+
+      const submitBtn = document.getElementById('adminSubmitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Validando...';
+
+      const res = await api('POST', '/api/auth/login', { login, clave });
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Iniciar Sesión Admin';
+
+      if (!res.ok) {
+        const msg = res.json?.error?.message || 'Credenciales inválidas.';
+        if (res.json?.error?.code === 'USER_NOT_FOUND') {
+          adminUserInput.classList.add('is-invalid');
+        } else {
+          adminPassInput.classList.add('is-invalid');
+        }
+        setFeedback(msg, 'error');
+        return;
+      }
+
+      if (res.json.data.user.rol !== 'admin') {
+        adminUserInput.classList.add('is-invalid');
+        setFeedback('Esta cuenta no tiene permisos de administrador.', 'error');
+        return;
+      }
+
+      adminState.token = res.json.data.token;
+      adminState.adminUser = res.json.data.user;
+
+      document.getElementById('loginStage').classList.add('hidden');
+      document.getElementById('adminWorkspace').classList.remove('hidden');
+
+      await connectMonitorSocket();
+      await Promise.all([loadUsers(), loadMatches()]);
+      const stRes = await api('GET', '/api/game/state');
+      if (stRes.ok) {
+        adminState.gameState = stRes.json.data.state;
+        renderGame();
+      }
+    });
+
+    document.getElementById('createUserForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await api('POST', '/api/users', {
+        nombre: document.getElementById('uNombre').value.trim(),
+        apellido: document.getElementById('uApellido').value.trim(),
+        login: document.getElementById('uLogin').value.trim(),
+        clave: document.getElementById('uClave').value,
+        rol: document.getElementById('uRol').value
+      });
+      if (res.ok) {
+        document.getElementById('createUserForm').reset();
+        loadUsers();
+      }
+    };
+
+    // Iniciar una partida nueva (solo disponible en estado waiting)
+    document.getElementById('btnStart').onclick = async () => {
+      if (document.getElementById('btnStart').disabled) return;
+      const res = await api('POST', '/api/game/start');
+      if (res.ok) {
+        adminState.gameState = res.json.data.state;
+        adminState.matchStartedAt = Date.now();
+        closeMonitorVictoryModal();
+        renderGame();
+        showAdminToast('▶ La partida ha iniciado.', 'green');
+      } else {
+        showAdminToast(`⚠️ ${res.json?.error?.message || 'No se pudo iniciar la partida.'}`, 'orange');
+      }
+    };
+
+    // Botón dual: Detener Partida (pausa) <-> Reanudar Partida (play amarillo)
+    document.getElementById('btnStop').onclick = async () => {
+      if (document.getElementById('btnStop').disabled) return;
+      const currentStatus = adminState.gameState?.status;
+
+      if (currentStatus === 'playing') {
+        const res = await api('POST', '/api/game/stop', {
+          saveScore: false,
+          reason: 'Partida en pausa por el administrador'
+        });
+        if (res.ok) {
+          adminState.gameState = res.json.data.state;
+          renderGame();
+          showAdminToast('■ La partida fue detenida.', 'red');
+        } else {
+          showAdminToast(`⚠️ ${res.json?.error?.message || 'No se pudo detener la partida.'}`, 'orange');
+        }
+      } else if (currentStatus === 'stopped') {
+        const res = await api('POST', '/api/game/start');
+        if (res.ok) {
+          adminState.gameState = res.json.data.state;
+          renderGame();
+          showAdminToast('▶ La partida se ha reanudado.', 'green');
+        } else {
+          showAdminToast(`⚠️ ${res.json?.error?.message || 'No se pudo reanudar la partida.'}`, 'orange');
+        }
+      }
+    };
+
+    setupHoldButton(document.getElementById('btnResetKeep'), async () => {
+      if (adminState.gameState?.status === 'playing') {
+        showAdminToast('⚠️ Debes detener la partida antes de reestablecerla.', 'orange', 4000);
+        return;
+      }
+      const res = await api('POST', '/api/game/reset', { keepPlayers: true });
+      if (res.ok) {
+        closeMonitorVictoryModal();
+        adminState.matchStartedAt = null;
+        adminState.gameState = res.json.data.state;
+        renderGame();
+        showAdminToast('↺ La partida fue reiniciada.', 'orange');
+      } else {
+        showAdminToast(`⚠️ ${res.json?.error?.message || 'Debes detener la partida primero.'}`, 'orange', 4000);
+      }
+    });
+
+    setupHoldButton(document.getElementById('btnResetClear'), async () => {
+      if (adminState.gameState?.status === 'playing') {
+        showAdminToast('⚠️ Debes detener la partida antes de cerrar la sala.', 'red', 4000);
+        return;
+      }
+      const res = await api('POST', '/api/game/reset', { keepPlayers: false });
+      if (res.ok) {
+        closeMonitorVictoryModal();
+        adminState.matchStartedAt = null;
+        adminState.gameState = res.json.data.state;
+        renderGame();
+        showAdminToast('✕ La partida se borró y la sala fue cerrada.', 'red');
+      } else {
+        showAdminToast(`⚠️ ${res.json?.error?.message || 'Debes detener la partida primero.'}`, 'red', 4000);
+      }
+    });
+
+    document.getElementById('btnRefreshUsers').onclick = loadUsers;
+    document.getElementById('btnRefreshHistory').onclick = loadMatches;
+    document.getElementById('btnClearLog').onclick = () => { document.getElementById('logBox').innerHTML = ''; };
+    document.getElementById('btnLogout').onclick = () => {
+      if (adminState.socket) adminState.socket.disconnect();
+      closeMonitorVictoryModal();
+      adminState.token = null;
+      adminState.adminUser = null;
+      document.getElementById('socketStatusPill').classList.add('hidden');
+      document.getElementById('adminWorkspace').classList.add('hidden');
+      document.getElementById('loginStage').classList.remove('hidden');
+      adminPassInput.value = '';
+      toggleAdminPassBtn.classList.remove('visible');
+    };
+  </script>
+</body>
+</html>

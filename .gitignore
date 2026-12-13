@@ -1,0 +1,11 @@
+cat << 'EOF' > .gitignore
+node_modules/
+desktop-app/node_modules/
+backend/node_modules/
+dist/
+desktop-app/dist/
+build/
+out/
+.env
+*.log
+EOF

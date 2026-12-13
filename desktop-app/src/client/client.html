@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="es" data-role="client">
+<head>
+  <meta charset="UTF-8" />
+  <title>LUDO LINK — Cliente Jugador</title>
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <link rel="stylesheet" href="../shared/board.css" />
+</head>
+<body>
+  <div class="cursor-glow" id="cursorGlow"></div>
+
+  <header class="floating-header">
+    <div class="brand-welcome">
+      <h1>Bienvenido a LUDO LINK</h1>
+      <span>Cliente de Escritorio • Red Local TCP/IP</span>
+    </div>
+
+    <div class="header-actions">
+      <div id="connStatusPill" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="connStatusText">Pendiente de acceso</span>
+      </div>
+      <button id="musicToggle" class="btn btn-ghost hidden" title="Silenciar o activar la música de fondo">🎵 Música: ON</button>
+      <button id="themeToggle" class="btn btn-ghost">☀️ Claro</button>
+    </div>
+  </header>
+
+  <!-- VISTA 1: LOGIN CON FILTRO ESTRICTO -->
+  <main class="center-stage" id="loginStage">
+    <section class="login-card">
+      <div class="ludo-ribbon"></div>
+      <div class="login-body">
+        <span class="role-badge">Sala de Jugadores</span>
+        <h2>Iniciar Sesión</h2>
+        <p class="subtitle">Ingresa tu usuario y contraseña registrados para validar tu acceso.</p>
+
+        <form id="clientLoginForm" novalidate>
+          <div class="form-group">
+            <label for="playerUser">Usuario Jugador</label>
+            <input id="playerUser" class="form-control" type="text" placeholder="ej. jug1" required autocomplete="off" />
+          </div>
+
+          <div class="form-group">
+            <label for="playerPass">Contraseña</label>
+            <div class="password-wrapper">
+              <input id="playerPass" class="form-control" type="password" placeholder="••••••" required />
+              <button type="button" id="togglePlayerPass" class="toggle-password-btn" aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary">Entrar a la Sala</button>
+
+          <div class="network-box">
+            <label for="serverIp" style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 6px;">
+              IP del Servidor LAN
+            </label>
+            <input id="serverIp" class="form-control" type="text" value="192.168.10.10" placeholder="192.168.10.10" />
+          </div>
+        </form>
+
+        <div id="clientFeedback" class="feedback-msg"></div>
+      </div>
+    </section>
+
+    <div class="logo-slot" id="logoContainer">
+      <img src="../shared/logo-ludo-link.png" alt="Logo LUDO LINK" class="brand-logo" />
+    </div>
+  </main>
+
+  <!-- VISTA 2: SALA Y TABLERO DE JUEGO -->
+  <section class="game-workspace hidden" id="gameWorkspace">
+    <div class="panel-box room-top-bar">
+      <div class="toolbar-row">
+        <div class="btn-group">
+          <span>Jugador: <strong id="userLabel">-</strong></span>
+          <span id="myColorBadge" class="tag-pill">Sin sala</span>
+          <span id="statusBadge" class="tag-pill">WAITING</span>
+        </div>
+        <div class="btn-group">
+          <select id="colorSelect" class="form-control color-picker-select sel-red" title="Color de ficha">
+            <option value="red">Rojo</option>
+            <option value="blue">Azul</option>
+            <option value="yellow">Amarillo</option>
+            <option value="green">Verde</option>
+          </select>
+          <button id="btnJoin" class="btn btn-sm btn-ok">Unirse a Sala</button>
+          <button id="btnLeave" class="btn btn-sm btn-danger" disabled>Salir de Sala</button>
+          <button id="btnToggleSocket" class="btn btn-sm btn-ghost">Desconectar Socket</button>
+          <button id="btnSync" class="btn btn-sm btn-ghost">Sincronizar</button>
+          <button id="btnLogout" class="btn btn-sm btn-ghost">Cerrar Sesión</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="play-grid">
+      <!-- Izquierda: Banner de Turno + Tablero Ampliado -->
+      <div class="panel-box board-column-card">
+        <div class="turn-banner" id="turnBanner">
+          <div>
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 2px;">Estado de la Partida</div>
+            <div class="turn-banner-title" id="turnText">Sala de espera — El administrador debe iniciar la partida</div>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <div class="ludo-board" id="ludoBoard"></div>
+        </div>
+      </div>
+
+      <!-- Derecha: Dado 3D, Jugadores en Sala, Tabla de Posiciones e Historial de Partida -->
+      <div class="side-column-stack">
+        <div class="panel-box dice-stage-card inactive" id="diceCard">
+          <div class="dice-scene" id="diceScene" role="button" tabindex="0" aria-label="Dado de juego">
+            <div class="dice-cube" id="diceCube">
+              <div class="dice-face face-1">
+                <span class="pip pip-center"></span>
+              </div>
+              <div class="dice-face face-2">
+                <span class="pip pip-tr"></span>
+                <span class="pip pip-bl"></span>
+              </div>
+              <div class="dice-face face-3">
+                <span class="pip pip-tr"></span>
+                <span class="pip pip-center"></span>
+                <span class="pip pip-bl"></span>
+              </div>
+              <div class="dice-face face-4">
+                <span class="pip pip-tl"></span>
+                <span class="pip pip-tr"></span>
+                <span class="pip pip-bl"></span>
+                <span class="pip pip-br"></span>
+              </div>
+              <div class="dice-face face-5">
+                <span class="pip pip-tl"></span>
+                <span class="pip pip-tr"></span>
+                <span class="pip pip-center"></span>
+                <span class="pip pip-bl"></span>
+                <span class="pip pip-br"></span>
+              </div>
+              <div class="dice-face face-6">
+                <span class="pip pip-tl"></span>
+                <span class="pip pip-tr"></span>
+                <span class="pip pip-ml"></span>
+                <span class="pip pip-mr"></span>
+                <span class="pip pip-bl"></span>
+                <span class="pip pip-br"></span>
+              </div>
+            </div>
+          </div>
+          <p class="dice-prompt-msg hidden-prompt" id="dicePrompt">Es tu turno, da clic al dado</p>
+        </div>
+
+        <div class="panel-box">
+          <h3>Jugadores en Sala</h3>
+          <table class="data-table">
+            <thead>
+              <tr><th>Jugador</th><th>Color</th><th>Socket</th><th>Meta</th><th>Capturas</th></tr>
+            </thead>
+            <tbody id="playersTableBody">
+              <tr><td colspan="5" style="color:var(--text-muted);">No hay jugadores en sala</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel-box">
+          <div class="toolbar-row" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">Tabla de Posiciones</h3>
+            <button id="btnRefreshScores" class="btn btn-ghost btn-sm">Actualizar</button>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr><th>#</th><th>Jugador</th><th>Partidas</th><th>Victorias</th><th>Puntaje</th></tr>
+            </thead>
+            <tbody id="leaderboardBody">
+              <tr><td colspan="5" style="color:var(--text-muted);">Sin registros</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel-box" style="flex: 1; display: flex; flex-direction: column;">
+          <div class="toolbar-row" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">Historial de la Partida</h3>
+            <button id="btnClearHistory" class="btn btn-ghost btn-sm" title="Borra el historial únicamente en esta computadora">Limpiar</button>
+          </div>
+          <div class="history-feed" id="historyBox">
+            <div data-placeholder="1" style="color: var(--text-muted); font-size: 0.85rem;">Aquí aparecerán las jugadas y eventos de la partida en curso.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL EMERGENTE DE VICTORIA CON SERPENTINAS -->
+  <div class="victory-overlay hidden" id="victoryOverlay" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+    <canvas class="confetti-canvas" id="confettiCanvas"></canvas>
+    <div class="victory-card">
+      <div class="ludo-ribbon"></div>
+      <div class="victory-card-body">
+        <h2 class="victory-title" id="victoryTitle">
+          FELICIDADES <span class="p-name">JUGADOR</span> USTED ES EL CAMPEÓN DEL LUDO
+        </h2>
+        <div class="victory-time-badge" id="victoryDuration">Tiempo de partida: 00 min 00 seg</div>
+        <div class="victory-artwork-wrap">
+          <img id="victoryImage" class="victory-artwork" src="../shared/rojo-ganador.png" alt="Campeón de LUDO LINK" />
+        </div>
+        <button type="button" id="btnCloseVictory" class="btn btn-primary victory-close-btn">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE NOTIFICACIÓN DE SISTEMA (PAUSA, REINICIO, EXPULSIÓN AL LOBBY) -->
+  <div class="notice-overlay hidden" id="systemNoticeOverlay" role="alertdialog" aria-modal="true" aria-labelledby="systemNoticeTitle">
+    <div class="notice-card">
+      <div class="ludo-ribbon"></div>
+      <div class="notice-card-body">
+        <span class="notice-pill pause" id="systemNoticePill">Aviso del Administrador</span>
+        <h2 class="notice-title" id="systemNoticeTitle">PARTIDA DETENIDA UN MOMENTO</h2>
+        <p class="notice-text" id="systemNoticeText">
+          La partida se detuvo un momento. Por favor esperen, en breve comenzará.
+        </p>
+        <div class="notice-wait-indicator" id="systemNoticeWaitBadge">Esperando al administrador...</div>
+        <div class="notice-timer-track hidden" id="systemNoticeTimerTrack">
+          <div class="notice-timer-fill" id="systemNoticeTimerFill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <p class="footer-title">
+      Sistema <strong>LUDO LINK</strong> desarrollado por estudiantes de la Universidad Católica Andrés Bello para la materia de Redes de Comunicación de Datos
+    </p>
+    <div class="footer-authors">
+      <span>Ing. Antias Manuel</span>
+      <span>Ing. Bastardo Aarón</span>
+      <span>Ing. Moreno Sofia</span>
+    </div>
+  </footer>
+
+  <script src="../shared/ludo-shared.js"></script>
+  <script src="../shared/ludo-audio.js"></script>
+  <script>
+    const EYE_OPEN_SVG = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+        <circle cx="12" cy="12" r="3"></circle>
+      </svg>`;
+    const EYE_OFF_SVG = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+        <line x1="1" y1="1" x2="23" y2="23"></line>
+      </svg>`;
+
+    const COLOR_NAMES_ES = {
+      red: 'Rojo',
+      blue: 'Azul',
+      yellow: 'Amarillo',
+      green: 'Verde'
+    };
+
+    const WINNER_IMAGES = {
+      red: '../shared/rojo-ganador.png',
+      green: '../shared/verde-ganador.png',
+      blue: '../shared/azul-ganador.png',
+      yellow: '../shared/amarillo-ganador.jpeg'
+    };
+
+    const DICE_FACE_ROTATIONS = {
+      1: 'rotateX(0deg) rotateY(0deg)',
+      2: 'rotateX(0deg) rotateY(-90deg)',
+      3: 'rotateX(-90deg) rotateY(0deg)',
+      4: 'rotateX(90deg) rotateY(0deg)',
+      5: 'rotateX(0deg) rotateY(90deg)',
+      6: 'rotateX(0deg) rotateY(180deg)'
+    };
+
+    const clientApp = {
+      serverUrl: '',
+      token: null,
+      user: null,
+      socket: null,
+      connected: false,
+      gameState: null,
+      playerDirectory: new Map(),
+      knownRoomIds: new Set(),
+      isRollingAnim: false,
+      lastLocalRollAt: 0,
+      selfLeftAt: 0,
+      matchStartedAt: null,
+      confettiAnimId: null,
+      noticeTimer: null,
+      noticeMode: null
+    };
+
+    document.addEventListener('mousemove', (e) => {
+      document.documentElement.style.setProperty('--mouse-x', `${e.clientX}px`);
+      document.documentElement.style.setProperty('--mouse-y', `${e.clientY}px`);
+    });
+
+    const root = document.documentElement;
+    const toggleBtn = document.getElementById('themeToggle');
+    if (localStorage.getItem('ludo-theme') === 'light') {
+      root.setAttribute('data-theme', 'light');
+      toggleBtn.textContent = '🌙 Índigo';
+    }
+    toggleBtn.addEventListener('click', () => {
+      const isLight = root.getAttribute('data-theme') === 'light';
+      if (isLight) {
+        root.removeAttribute('data-theme');
+        localStorage.setItem('ludo-theme', 'indigo');
+        toggleBtn.textContent = '☀️ Claro';
+      } else {
+        root.setAttribute('data-theme', 'light');
+        localStorage.setItem('ludo-theme', 'light');
+        toggleBtn.textContent = '🌙 Índigo';
+      }
+    });
+
+    const musicToggleBtn = document.getElementById('musicToggle');
+    function updateMusicButtonLabel() {
+      const muted = window.LudoAudio?.isMusicMuted();
+      musicToggleBtn.textContent = muted ? '🔇 Música: OFF' : '🎵 Música: ON';
+    }
+    updateMusicButtonLabel();
+
+    musicToggleBtn.addEventListener('click', () => {
+      if (!window.LudoAudio) return;
+      window.LudoAudio.toggleMute();
+      updateMusicButtonLabel();
+    });
+
+    const colorSelect = document.getElementById('colorSelect');
+    function syncColorSelectStyle() {
+      colorSelect.className = `form-control color-picker-select sel-${colorSelect.value}`;
+    }
+    colorSelect.addEventListener('change', syncColorSelectStyle);
+    syncColorSelectStyle();
+
+    function hideSystemNotice(onlyIfMode = null) {
+      if (onlyIfMode && clientApp.noticeMode !== onlyIfMode) return;
+      if (clientApp.noticeTimer) {
+        clearTimeout(clientApp.noticeTimer);
+        clientApp.noticeTimer = null;
+      }
+      clientApp.noticeMode = null;
+      document.getElementById('systemNoticeOverlay').classList.add('hidden');
+    }
+
+    function showSystemNotice(mode) {
+      const overlay = document.getElementById('systemNoticeOverlay');
+      const pill = document.getElementById('systemNoticePill');
+      const title = document.getElementById('systemNoticeTitle');
+      const text = document.getElementById('systemNoticeText');
+      const waitBadge = document.getElementById('systemNoticeWaitBadge');
+      const timerTrack = document.getElementById('systemNoticeTimerTrack');
+      const timerFill = document.getElementById('systemNoticeTimerFill');
+
+      if (clientApp.noticeTimer) {
+        clearTimeout(clientApp.noticeTimer);
+        clientApp.noticeTimer = null;
+      }
+      clientApp.noticeMode = mode;
+
+      if (mode === 'pause') {
+        pill.className = 'notice-pill pause';
+        pill.textContent = 'Partida en Pausa';
+        title.textContent = 'PARTIDA DETENIDA UN MOMENTO';
+        text.textContent = 'La partida se detuvo un momento. Por favor esperen, en breve comenzará.';
+        waitBadge.classList.remove('hidden');
+        timerTrack.classList.add('hidden');
+      } else if (mode === 'reset') {
+        pill.className = 'notice-pill reset';
+        pill.textContent = 'Reinicio de Partida';
+        title.textContent = 'PARTIDA REINICIADA';
+        text.textContent = 'La partida se reiniciará en su totalidad. En unos segundos podrán continuar el juego.';
+        waitBadge.classList.add('hidden');
+        timerTrack.classList.remove('hidden');
+        timerFill.style.animation = 'none';
+        void timerFill.offsetWidth;
+        timerFill.style.animation = 'shrinkNoticeTimer 4s linear forwards';
+
+        clientApp.noticeTimer = setTimeout(() => {
+          hideSystemNotice('reset');
+        }, 4000);
+      } else if (mode === 'kicked') {
+        pill.className = 'notice-pill kicked';
+        pill.textContent = 'Sala Cerrada';
+        title.textContent = 'REENVIADO AL LOBBY';
+        text.textContent = 'Has sido expulsado de la sala por el administrador y reenviado al lobby para iniciar una nueva partida.';
+        waitBadge.classList.add('hidden');
+        timerTrack.classList.remove('hidden');
+        timerFill.style.animation = 'none';
+        void timerFill.offsetWidth;
+        timerFill.style.animation = 'shrinkNoticeTimer 4s linear forwards';
+
+        clientApp.noticeTimer = setTimeout(() => {
+          hideSystemNotice('kicked');
+        }, 4000);
+      }
+
+      overlay.classList.remove('hidden');
+    }
+
+    const playerUserInput = document.getElementById('playerUser');
+    const playerPassInput = document.getElementById('playerPass');
+    const serverIpInput = document.getElementById('serverIp');
+    const togglePlayerPassBtn = document.getElementById('togglePlayerPass');
+    const feedbackEl = document.getElementById('clientFeedback');
+    const submitBtn = document.getElementById('loginSubmitBtn');
+
+    function setFeedback(msg, type = 'info') {
+      feedbackEl.textContent = msg;
+      feedbackEl.className = 'feedback-msg' + (type !== 'info' ? ` ${type}` : '');
+    }
+
+    function clearAllErrors() {
+      playerUserInput.classList.remove('is-invalid');
+      playerPassInput.classList.remove('is-invalid');
+      serverIpInput.classList.remove('is-invalid');
+      if (feedbackEl.classList.contains('error')) setFeedback('');
+    }
+
+    playerUserInput.addEventListener('input', () => {
+      playerUserInput.classList.remove('is-invalid');
+      if (feedbackEl.classList.contains('error')) setFeedback('');
+    });
+
+    serverIpInput.addEventListener('input', () => {
+      serverIpInput.classList.remove('is-invalid');
+      if (feedbackEl.classList.contains('error')) setFeedback('');
+    });
+
+    playerPassInput.addEventListener('input', () => {
+      playerPassInput.classList.remove('is-invalid');
+      if (feedbackEl.classList.contains('error')) setFeedback('');
+      if (playerPassInput.value.length > 0) {
+        togglePlayerPassBtn.classList.add('visible');
+      } else {
+        togglePlayerPassBtn.classList.remove('visible');
+        playerPassInput.type = 'password';
+        togglePlayerPassBtn.innerHTML = EYE_OPEN_SVG;
+      }
+    });
+
+    togglePlayerPassBtn.addEventListener('click', () => {
+      const isHidden = playerPassInput.type === 'password';
+      playerPassInput.type = isHidden ? 'text' : 'password';
+      togglePlayerPassBtn.innerHTML = isHidden ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      playerPassInput.focus();
+    });
+
+    function getServerBaseUrl() {
+      return `http://${serverIpInput.value.trim()}:3000`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function capitalizeFirst(str) {
+      const s = String(str || '').trim();
+      return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+    }
+
+    function syncPlayerDirectory(gs) {
+      if (!gs?.players) return;
+      for (const p of gs.players) {
+        const displayName = capitalizeFirst(p.nombre) || p.login;
+        clientApp.playerDirectory.set(p.userId, { name: displayName, color: p.color, login: p.login });
+        clientApp.playerDirectory.set(`color:${p.color}`, { name: displayName, color: p.color, login: p.login });
+      }
+    }
+
+    function formatColoredPlayer(userId, fallbackLogin, fallbackColor, uppercase = false) {
+      const info = clientApp.playerDirectory.get(userId)
+        || (fallbackColor ? clientApp.playerDirectory.get(`color:${fallbackColor}`) : null)
+        || { name: capitalizeFirst(fallbackLogin) || 'Jugador', color: fallbackColor || 'blue' };
+      const color = fallbackColor || info.color || 'blue';
+      const label = uppercase ? info.name.toUpperCase() : info.name;
+      return `<strong class="p-name p-color-${escapeHtml(color)}">${escapeHtml(label)}</strong>`;
+    }
+
+    function formatMatchDuration(ms) {
+      const totalSec = Math.max(1, Math.floor(ms / 1000));
+      const hours = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      if (hours > 0) {
+        return `${hours} h ${pad(mins)} min ${pad(secs)} seg`;
+      }
+      return `${pad(mins)} min ${pad(secs)} seg`;
+    }
+
+    function startVictoryStreamers() {
+      stopVictoryStreamers();
+      const canvas = document.getElementById('confettiCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      };
+      resize();
+
+      const palette = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#f59e0b', '#a855f7'];
+      const pieces = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height,
+        w: 6 + Math.random() * 6,
+        h: 14 + Math.random() * 14,
+        speedY: 2.2 + Math.random() * 3.4,
+        swayAmp: 1.2 + Math.random() * 2.2,
+        swayFreq: 0.02 + Math.random() * 0.03,
+        phase: Math.random() * Math.PI * 2,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.14,
+        isRibbon: Math.random() > 0.42,
+        color: palette[Math.floor(Math.random() * palette.length)]
+      }));
+
+      let frame = 0;
+      function draw() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (const p of pieces) {
+          p.y += p.speedY;
+          p.x += Math.sin(frame * p.swayFreq + p.phase) * p.swayAmp;
+          p.angle += p.spin;
+
+          if (p.y > canvas.height + 30) {
+            p.y = -25;
+            p.x = Math.random() * canvas.width;
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = p.color;
+
+          if (p.isRibbon) {
+            ctx.lineWidth = 3.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, -p.h * 0.6);
+            ctx.quadraticCurveTo(6, -p.h * 0.2, 0, 0);
+            ctx.quadraticCurveTo(-6, p.h * 0.2, 0, p.h * 0.6);
+            ctx.stroke();
+          } else {
+            ctx.fillRect(-p.w / 2, -p.h / 4, p.w, p.h / 2);
+          }
+          ctx.restore();
+        }
+
+        clientApp.confettiAnimId = requestAnimationFrame(draw);
+      }
+
+      draw();
+    }
+
+    function stopVictoryStreamers() {
+      if (clientApp.confettiAnimId) {
+        cancelAnimationFrame(clientApp.confettiAnimId);
+        clientApp.confettiAnimId = null;
+      }
+      const canvas = document.getElementById('confettiCanvas');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    function showVictoryModal(winner, gs) {
+      hideSystemNotice();
+      const overlay = document.getElementById('victoryOverlay');
+      const titleEl = document.getElementById('victoryTitle');
+      const durationEl = document.getElementById('victoryDuration');
+      const imgEl = document.getElementById('victoryImage');
+
+      const color = winner?.color || 'red';
+      const winnerHtml = formatColoredPlayer(winner?.userId, winner?.login, color, true);
+      titleEl.innerHTML = `FELICIDADES ${winnerHtml} USTED ES EL CAMPEÓN DEL LUDO`;
+
+      const startTs = gs?.startedAt ? new Date(gs.startedAt).getTime() : clientApp.matchStartedAt;
+      const endTs = gs?.endedAt ? new Date(gs.endedAt).getTime() : Date.now();
+      const elapsedMs = startTs && !Number.isNaN(startTs) ? Math.max(1000, endTs - startTs) : 0;
+      durationEl.textContent = `Tiempo de partida: ${formatMatchDuration(elapsedMs)}`;
+
+      imgEl.onerror = () => {
+        if (color === 'yellow' && imgEl.src.endsWith('.jpeg')) {
+          imgEl.src = '../shared/amarillo-ganador.png';
+        }
+      };
+      imgEl.src = WINNER_IMAGES[color] || WINNER_IMAGES.red;
+
+      overlay.classList.remove('hidden');
+      startVictoryStreamers();
+    }
+
+    function closeVictoryModal() {
+      document.getElementById('victoryOverlay').classList.add('hidden');
+      stopVictoryStreamers();
+    }
+
+    document.getElementById('btnCloseVictory').addEventListener('click', closeVictoryModal);
+    document.getElementById('victoryOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'victoryOverlay') closeVictoryModal();
+    });
+
+    function addHistoryMessage(htmlMsg) {
+      const box = document.getElementById('historyBox');
+      if (!box) return;
+      if (box.children.length === 1 && box.firstElementChild?.dataset?.placeholder === '1') {
+        box.innerHTML = '';
+      }
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      row.innerHTML = `<span class="history-time">[${time}]</span>${htmlMsg}`;
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setDiceVisualValue(val) {
+      const cube = document.getElementById('diceCube');
+      if (!cube) return;
+      const face = val >= 1 && val <= 6 ? val : 1;
+      cube.classList.remove('rolling');
+      cube.style.transform = DICE_FACE_ROTATIONS[face];
+    }
+
+    function playDiceRollAnimation(targetValue) {
+      const cube = document.getElementById('diceCube');
+      if (!cube) return;
+      clientApp.isRollingAnim = true;
+      cube.classList.add('rolling');
+      setTimeout(() => {
+        clientApp.isRollingAnim = false;
+        setDiceVisualValue(targetValue);
+        render();
+      }, 580);
+    }
+
+    async function api(method, endpoint, body) {
+      try {
+        const res = await fetch(`${clientApp.serverUrl}${endpoint}`, {
+          method,
+          headers: {
+            'Content-Type': 'application/json',
+            ...(clientApp.token ? { Authorization: `Bearer ${clientApp.token}` } : {})
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+        });
+        const json = await res.json().catch(() => ({}));
+        return { ok: res.ok, status: res.status, json };
+      } catch {
+        return { ok: false, status: 0, json: null };
+      }
+    }
+
+    function loadSocketIoClient(baseUrl) {
+      return new Promise((resolve, reject) => {
+        if (typeof window.io === 'function') return resolve();
+        const script = document.createElement('script');
+        script.src = `${baseUrl}/socket.io/socket.io.js`;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error('No se pudo cargar socket.io.js desde el servidor'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function connectGameSocket() {
+      await loadSocketIoClient(clientApp.serverUrl);
+      if (clientApp.socket) clientApp.socket.disconnect();
+
+      const socket = window.io(clientApp.serverUrl, {
+        auth: { token: clientApp.token },
+        reconnection: true,
+        reconnectionAttempts: 10
+      });
+      clientApp.socket = socket;
+
+      const pill = document.getElementById('connStatusPill');
+      const statusText = document.getElementById('connStatusText');
+
+      socket.on('connect', () => {
+        clientApp.connected = true;
+        const transport = socket.io?.engine?.transport?.name || 'tcp';
+        pill.className = 'status-pill ok';
+        statusText.textContent = `Conectado (${transport})`;
+        document.getElementById('btnToggleSocket').textContent = 'Desconectar Socket';
+        render();
+      });
+
+      socket.on('connect_error', () => {
+        clientApp.connected = false;
+        pill.className = 'status-pill err';
+        statusText.textContent = 'Error de Socket';
+        render();
+      });
+
+      socket.on('disconnect', () => {
+        clientApp.connected = false;
+        pill.className = 'status-pill err';
+        statusText.textContent = 'Socket Desconectado';
+        document.getElementById('btnToggleSocket').textContent = 'Reconectar Socket';
+        render();
+      });
+
+      socket.on('game:state', (gs) => {
+        const prevGs = clientApp.gameState;
+        syncPlayerDirectory(gs);
+
+        if (gs?.status === 'playing') {
+          if (!clientApp.matchStartedAt) {
+            clientApp.matchStartedAt = gs.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
+          }
+          hideSystemNotice('pause');
+          window.LudoAudio?.resumeAfterVictory();
+        } else if (gs?.status === 'stopped') {
+          showSystemNotice('pause');
+        } else if (gs?.status === 'waiting') {
+          clientApp.matchStartedAt = null;
+          closeVictoryModal();
+          hideSystemNotice('pause');
+          window.LudoAudio?.resumeAfterVictory();
+
+          if (prevGs) {
+            const prevCount = (prevGs.players || []).length;
+            const currCount = (gs.players || []).length;
+            const selfJustLeft = Date.now() - clientApp.selfLeftAt < 2500;
+
+            if (prevCount > 0 && currCount === 0 && !selfJustLeft) {
+              clientApp.knownRoomIds.clear();
+              addHistoryMessage(`🚪 La sala fue cerrada por el administrador. Todos los jugadores volvieron al lobby.`);
+              showSystemNotice('kicked');
+            } else if (
+              ['playing', 'stopped', 'finished'].includes(prevGs.status) &&
+              currCount > 0
+            ) {
+              addHistoryMessage(`🔄 El administrador ha reiniciado la partida en su totalidad.`);
+              showSystemNotice('reset');
+            }
+          }
+        }
+
+        if (gs && gs.status === 'waiting') {
+          const currentIds = new Set((gs.players || []).map((p) => p.userId));
+          if (prevGs && prevGs.status === 'waiting' && (gs.players || []).length > 0) {
+            for (const p of gs.players || []) {
+              if (!clientApp.knownRoomIds.has(p.userId)) {
+                const pHtml = formatColoredPlayer(p.userId, p.login, p.color);
+                addHistoryMessage(`${pHtml} se unió a la sala (${COLOR_NAMES_ES[p.color] || p.color}).`);
+              }
+            }
+            for (const oldId of clientApp.knownRoomIds) {
+              if (!currentIds.has(oldId)) {
+                const pHtml = formatColoredPlayer(oldId);
+                addHistoryMessage(`${pHtml} salió de la sala.`);
+              }
+            }
+          }
+          clientApp.knownRoomIds = currentIds;
+        } else if (gs?.players) {
+          clientApp.knownRoomIds = new Set(gs.players.map((p) => p.userId));
+        }
+
+        clientApp.gameState = gs;
+        if (!clientApp.isRollingAnim && gs?.lastDiceValue) {
+          setDiceVisualValue(gs.lastDiceValue);
+        }
+        render();
+      });
+
+      socket.on('game:started', (gs) => {
+        const wasStopped = clientApp.gameState?.status === 'stopped';
+        syncPlayerDirectory(gs);
+        clientApp.gameState = gs;
+        if (!clientApp.matchStartedAt) {
+          clientApp.matchStartedAt = gs?.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
+        }
+        closeVictoryModal();
+        hideSystemNotice();
+        window.LudoAudio?.resumeAfterVictory();
+
+        if (wasStopped) {
+          addHistoryMessage(`▶️ La partida se ha reanudado.`);
+        } else {
+          const names = (gs.players || [])
+            .map((p) => formatColoredPlayer(p.userId, p.login, p.color))
+            .join(', ');
+          addHistoryMessage(`¡La partida ha comenzado! Jugadores: ${names}.`);
+        }
+        render();
+      });
+
+      socket.on('game:diceRolled', (ev) => {
+        if (ev.state) {
+          syncPlayerDirectory(ev.state);
+          clientApp.gameState = ev.state;
+        }
+        if (Date.now() - clientApp.lastLocalRollAt > 600) {
+          window.LudoAudio?.playDice();
+        }
+        playDiceRollAnimation(ev.diceValue);
+
+        const pHtml = formatColoredPlayer(ev.userId, ev.login, ev.color);
+        if (ev.autoPassed) {
+          addHistoryMessage(`${pHtml} sacó <strong>${ev.diceValue}</strong>, pero no tiene movimientos válidos. Pasa el turno.`);
+        } else {
+          addHistoryMessage(`${pHtml} sacó <strong>${ev.diceValue}</strong>.`);
+        }
+        render();
+      });
+
+      socket.on('game:tokenMoved', (ev) => {
+        if (ev.state) {
+          syncPlayerDirectory(ev.state);
+          clientApp.gameState = ev.state;
+        }
+
+        window.LudoAudio?.playMove();
+        if (Array.isArray(ev.captured) && ev.captured.length > 0) {
+          setTimeout(() => window.LudoAudio?.playCapture(), 110);
+        }
+
+        const pHtml = formatColoredPlayer(ev.userId, ev.login, ev.color);
+
+        if (ev.from?.zone === 'base' && ev.to?.zone === 'track') {
+          addHistoryMessage(`${pHtml} salió de la base.`);
+        }
+
+        if (Array.isArray(ev.captured) && ev.captured.length > 0) {
+          for (const victim of ev.captured) {
+            const victimHtml = formatColoredPlayer(victim.userId, victim.login, victim.color);
+            addHistoryMessage(`¡${pHtml} se comió a ${victimHtml}!`);
+          }
+        }
+
+        if (ev.reachedFinish) {
+          const updatedPlayer = ev.state?.players?.find((p) => p.userId === ev.userId || p.color === ev.color);
+          const remaining = Math.max(0, 4 - (updatedPlayer?.tokensFinished ?? 1));
+          if (remaining > 0) {
+            addHistoryMessage(
+              `${pHtml} llevó una ficha a la meta, le ${remaining === 1 ? 'queda 1' : `quedan ${remaining}`} para ganar.`
+            );
+          } else {
+            addHistoryMessage(`${pHtml} llevó su cuarta ficha a la meta.`);
+          }
+        }
+
+        if (ev.extraTurn && !ev.reachedFinish) {
+          addHistoryMessage(`${pHtml} ganó un turno extra.`);
+        }
+
+        render();
+      });
+
+      socket.on('game:finished', (ev) => {
+        if (ev.state) {
+          syncPlayerDirectory(ev.state);
+          clientApp.gameState = ev.state;
+        }
+        window.LudoAudio?.playVictory();
+
+        const winnerObj = ev.winner || ev.state?.winner;
+        const winnerHtml = formatColoredPlayer(winnerObj?.userId, winnerObj?.login, winnerObj?.color);
+        addHistoryMessage(`🏆 ¡${winnerHtml} ganó la partida!`);
+        render();
+        refreshScores();
+        showVictoryModal(winnerObj, ev.state || clientApp.gameState);
+      });
+
+      socket.on('game:stopped', (ev) => {
+        if (ev.state) {
+          syncPlayerDirectory(ev.state);
+          clientApp.gameState = ev.state;
+        }
+        addHistoryMessage(`⏸️ La partida fue detenida temporalmente por el administrador.`);
+        showSystemNotice('pause');
+        render();
+        refreshScores();
+      });
+    }
+
+    function emitAck(event, payload) {
+      return new Promise((resolve) => {
+        if (!clientApp.socket || !clientApp.connected) {
+          resolve({ ok: false });
+          return;
+        }
+        const cb = (res) => {
+          if (res?.ok && res.data?.state) {
+            syncPlayerDirectory(res.data.state);
+            clientApp.gameState = res.data.state;
+            render();
+          }
+          resolve(res);
+        };
+        if (payload !== undefined) clientApp.socket.emit(event, payload, cb);
+        else clientApp.socket.emit(event, cb);
+      });
+    }
+
+    async function refreshScores() {
+      if (!clientApp.token) return;
+      const res = await api('GET', '/api/scores/leaderboard');
+      if (!res.ok) return;
+      const rows = res.json.data.leaderboard || [];
+      const tbody = document.getElementById('leaderboardBody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-muted);">Sin partidas registradas aún</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><strong>${escapeHtml(r.login)}</strong></td>
+          <td>${r.gamesPlayed}</td>
+          <td>${r.wins}</td>
+          <td>${r.totalScore ?? r.bestScore ?? 0}</td>
+        </tr>`).join('');
+    }
+
+    function render() {
+      const gs = clientApp.gameState;
+      const myPlayer = gs?.players?.find((p) => p.userId === clientApp.user?.id) || null;
+      const isInRoom = Boolean(myPlayer);
+      const isMyTurn = Boolean(gs && gs.status === 'playing' && gs.currentTurn?.userId === clientApp.user?.id);
+      const canRoll = Boolean(isMyTurn && gs.currentTurn.phase === 'roll' && clientApp.connected && !clientApp.isRollingAnim);
+      const validIds = new Set(
+        isMyTurn && gs.currentTurn.phase === 'move'
+          ? (gs.validMoves || []).map((m) => m.tokenId)
+          : []
+      );
+
+      // Exclusividad mutua (tipo radio button) entre Unirse a Sala y Salir de Sala
+      const btnJoin = document.getElementById('btnJoin');
+      const btnLeave = document.getElementById('btnLeave');
+      btnJoin.disabled = isInRoom || !clientApp.connected;
+      btnLeave.disabled = !isInRoom || !clientApp.connected;
+      colorSelect.disabled = isInRoom || !clientApp.connected;
+
+      document.getElementById('statusBadge').textContent = gs ? gs.status.toUpperCase() : 'WAITING';
+      const colorBadge = document.getElementById('myColorBadge');
+      if (myPlayer) {
+        colorBadge.textContent = `Color: ${COLOR_NAMES_ES[myPlayer.color] || myPlayer.color}`;
+        colorBadge.className = `tag-pill ${myPlayer.color}`;
+      } else {
+        colorBadge.textContent = 'Sin sala';
+        colorBadge.className = 'tag-pill';
+      }
+
+      const banner = document.getElementById('turnBanner');
+      const turnTextEl = document.getElementById('turnText');
+      banner.classList.toggle('my-turn', isMyTurn);
+
+      if (!gs || gs.status === 'waiting') {
+        turnTextEl.textContent = 'Sala de espera — El administrador debe iniciar la partida';
+      } else if (gs.status === 'playing' && gs.currentTurn) {
+        const turnPlayerHtml = formatColoredPlayer(
+          gs.currentTurn.userId,
+          gs.currentTurn.login,
+          gs.currentTurn.color
+        );
+        if (isMyTurn) {
+          const actionHint = gs.currentTurn.phase === 'roll'
+            ? 'es tu turno — lanza el dado'
+            : 'es tu turno — selecciona una ficha en el tablero';
+          turnTextEl.innerHTML = `${turnPlayerHtml}, ${actionHint}`;
+        } else {
+          const phaseHint = gs.currentTurn.phase === 'roll' ? 'lanzando el dado...' : 'moviendo ficha...';
+          turnTextEl.innerHTML = `Turno de ${turnPlayerHtml} (${phaseHint})`;
+        }
+      } else if (gs.status === 'finished') {
+        const winnerHtml = formatColoredPlayer(gs.winner?.userId, gs.winner?.login, gs.winner?.color);
+        turnTextEl.innerHTML = `Partida finalizada — ¡Ganador: ${winnerHtml}!`;
+      } else if (gs.status === 'stopped') {
+        turnTextEl.textContent = 'Partida detenida temporalmente — Esperando al administrador';
+      }
+
+      const diceCard = document.getElementById('diceCard');
+      const dicePrompt = document.getElementById('dicePrompt');
+      if (canRoll) {
+        diceCard.classList.remove('inactive');
+        diceCard.classList.add('my-turn-ready');
+        dicePrompt.classList.remove('hidden-prompt');
+      } else {
+        diceCard.classList.remove('my-turn-ready');
+        diceCard.classList.add('inactive');
+        dicePrompt.classList.add('hidden-prompt');
+      }
+
+      if (window.LudoBoard) {
+        window.LudoBoard.render(document.getElementById('ludoBoard'), gs, {
+          myUserId: clientApp.user?.id,
+          validTokenIds: validIds,
+          onTokenClick: (tokenId) => emitAck('game:move', { tokenId })
+        });
+      }
+
+      const tbody = document.getElementById('playersTableBody');
+      if (!gs?.players?.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--text-muted);">No hay jugadores en sala</td></tr>';
+      } else {
+        tbody.innerHTML = gs.players.map((p) => {
+          const pNameHtml = formatColoredPlayer(p.userId, p.login, p.color);
+          return `
+            <tr>
+              <td>${pNameHtml} ${p.userId === clientApp.user?.id ? '<span style="color:var(--text-muted); font-size:0.78rem;">(Tú)</span>' : ''}</td>
+              <td><span class="tag-pill ${p.color}">${COLOR_NAMES_ES[p.color] || p.color}</span></td>
+              <td><span class="tag-pill ${p.connected ? 'green' : 'red'}">${p.connected ? 'ON' : 'OFF'}</span></td>
+              <td>${p.tokensFinished}/4</td>
+              <td>${p.captures}</td>
+            </tr>`;
+        }).join('');
+      }
+    }
+
+    function handleDiceClick() {
+      const gs = clientApp.gameState;
+      const isMyTurn = Boolean(gs && gs.status === 'playing' && gs.currentTurn?.userId === clientApp.user?.id);
+      if (!isMyTurn || gs.currentTurn.phase !== 'roll' || !clientApp.connected || clientApp.isRollingAnim) {
+        return;
+      }
+      clientApp.lastLocalRollAt = Date.now();
+      window.LudoAudio?.playDice();
+      document.getElementById('diceCube').classList.add('rolling');
+      emitAck('game:roll');
+    }
+
+    const diceScene = document.getElementById('diceScene');
+    diceScene.addEventListener('click', handleDiceClick);
+    diceScene.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleDiceClick();
+      }
+    });
+
+    document.getElementById('clientLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAllErrors();
+
+      const login = playerUserInput.value.trim();
+      const clave = playerPassInput.value;
+      const ip = serverIpInput.value.trim();
+
+      if (!login) {
+        playerUserInput.classList.add('is-invalid');
+        setFeedback('Ingresa tu nombre de usuario.', 'error');
+        playerUserInput.focus();
+        return;
+      }
+      if (!clave) {
+        playerPassInput.classList.add('is-invalid');
+        setFeedback('Ingresa tu contraseña.', 'error');
+        playerPassInput.focus();
+        return;
+      }
+      if (!ip) {
+        serverIpInput.classList.add('is-invalid');
+        setFeedback('Ingresa la IP del servidor LAN.', 'error');
+        serverIpInput.focus();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Validando credenciales...';
+
+      const pill = document.getElementById('connStatusPill');
+      const statusText = document.getElementById('connStatusText');
+
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const baseUrl = getServerBaseUrl();
+
+        const res = await fetch(`${baseUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login, clave }),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+
+        const json = await res.json().catch(() => ({}));
+
+        if (!res.ok || !json.ok) {
+          const errCode = json?.error?.code || '';
+          const errMsg = json?.error?.message || 'Credenciales inválidas.';
+          if (errCode === 'USER_NOT_FOUND') {
+            playerUserInput.classList.add('is-invalid');
+            playerUserInput.focus();
+          } else {
+            playerPassInput.classList.add('is-invalid');
+            playerPassInput.focus();
+          }
+          setFeedback(errMsg, 'error');
+          return;
+        }
+
+        clientApp.serverUrl = baseUrl;
+        clientApp.token = json.data.token;
+        clientApp.user = json.data.user;
+
+        document.getElementById('userLabel').textContent =
+          `${clientApp.user.nombre} ${clientApp.user.apellido} (${clientApp.user.login})`;
+
+        document.getElementById('loginStage').classList.add('hidden');
+        document.getElementById('gameWorkspace').classList.remove('hidden');
+        musicToggleBtn.classList.remove('hidden');
+
+        window.LudoAudio?.startMusic();
+
+        await connectGameSocket();
+        await refreshScores();
+      } catch {
+        pill.className = 'status-pill err';
+        statusText.textContent = 'Sin conexión';
+        serverIpInput.classList.add('is-invalid');
+        serverIpInput.focus();
+        setFeedback(`No se pudo conectar con el servidor en la IP ${ip}.`, 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Entrar a la Sala';
+      }
+    });
+
+    document.getElementById('btnJoin').onclick = () => {
+      if (document.getElementById('btnJoin').disabled) return;
+      emitAck('game:join', { preferredColor: colorSelect.value });
+    };
+
+    document.getElementById('btnLeave').onclick = () => {
+      if (document.getElementById('btnLeave').disabled) return;
+      clientApp.selfLeftAt = Date.now();
+      emitAck('game:leave');
+    };
+
+    document.getElementById('btnSync').onclick = () => emitAck('game:sync');
+    document.getElementById('btnRefreshScores').onclick = refreshScores;
+
+    document.getElementById('btnClearHistory').onclick = () => {
+      document.getElementById('historyBox').innerHTML =
+        '<div data-placeholder="1" style="color: var(--text-muted); font-size: 0.85rem;">Historial limpiado en este equipo.</div>';
+    };
+
+    document.getElementById('btnToggleSocket').onclick = () => {
+      if (clientApp.connected && clientApp.socket) {
+        clientApp.socket.disconnect();
+      } else {
+        connectGameSocket();
+      }
+    };
+
+    document.getElementById('btnLogout').onclick = () => {
+      if (clientApp.socket) clientApp.socket.disconnect();
+      window.LudoAudio?.stopAll();
+      closeVictoryModal();
+      hideSystemNotice();
+      clientApp.token = null;
+      clientApp.user = null;
+      clientApp.gameState = null;
+      clientApp.matchStartedAt = null;
+      clientApp.knownRoomIds.clear();
+      musicToggleBtn.classList.add('hidden');
+      document.getElementById('gameWorkspace').classList.add('hidden');
+      document.getElementById('loginStage').classList.remove('hidden');
+      document.getElementById('connStatusPill').className = 'status-pill';
+      document.getElementById('connStatusText').textContent = 'Pendiente de acceso';
+      playerPassInput.value = '';
+      togglePlayerPassBtn.classList.remove('visible');
+    };
+  </script>
+</body>
+</html>

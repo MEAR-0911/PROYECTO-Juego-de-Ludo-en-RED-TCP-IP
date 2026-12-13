@@ -1,0 +1,17 @@
+{
+  "name": "ludo-tcp-desktop",
+  "version": "1.0.0",
+  "description": "Aplicación de escritorio Cliente-Servidor para Ludo en Red TCP/IP",
+  "main": "main.js",
+  "scripts": {
+    "start:server": "electron . --mode=server",
+    "start:client": "electron . --mode=client"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

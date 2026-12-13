@@ -23,9 +23,7 @@ import { ApiError } from '../utils/ApiError.js';
 /**
  * Servicio central del juego de Ludo.
  * Mantiene el estado autoritativo de la partida en memoria (el servidor es la fuente de verdad),
- * coordina los turnos/dado/movimientos y persiste los puntajes al terminar o detener la partida.
- *
- * Extiende EventEmitter para desacoplar la lógica de negocio de la capa Socket.IO.
+ * coordina los turnos/dado/movimientos, soporta pausa/reanudación y persiste los puntajes al finalizar.
  */
 export class GameService extends EventEmitter {
   /**
@@ -49,6 +47,8 @@ export class GameService extends EventEmitter {
       players: [],
       currentTurnIndex: null,
       turnPhase: null,
+      pausedTurnPhase: null,
+      pausedValidMoves: [],
       lastDiceValue: null,
       validMoves: [],
       consecutiveSixes: 0,
@@ -194,10 +194,6 @@ export class GameService extends EventEmitter {
 
   /**
    * Permite que un usuario salga de la sala de espera o abandone una partida en curso.
-   * Si abandona en curso:
-   * - Se marca `left = true` y se salta en los turnos siguientes.
-   * - Si era su turno, el turno pasa automáticamente al siguiente jugador activo conectado.
-   * - Si solo queda 1 jugador activo, ese jugador gana automáticamente por abandono.
    * @param {string} userId
    */
   async leaveGame(userId) {
@@ -239,7 +235,6 @@ export class GameService extends EventEmitter {
 
       const activePlayers = this.state.players.filter((p) => !p.left);
 
-      // Si solo queda 1 jugador activo, gana automáticamente por abandono
       if (activePlayers.length === 1) {
         const lastPlayer = activePlayers[0];
         this.state.status = GAME_STATUS.FINISHED;
@@ -270,7 +265,6 @@ export class GameService extends EventEmitter {
         return snapshot;
       }
 
-      // Si no queda ningún jugador activo, detiene la partida
       if (activePlayers.length === 0) {
         const result = await this.stopGame({
           saveScore: true,
@@ -279,7 +273,6 @@ export class GameService extends EventEmitter {
         return result.state;
       }
 
-      // Si era el turno del jugador que abandonó, avanzar al siguiente jugador disponible
       if (this.state.currentTurnIndex === index) {
         this.state.consecutiveSixes = 0;
         this.state.validMoves = [];
@@ -307,8 +300,6 @@ export class GameService extends EventEmitter {
 
   /**
    * Marca a un jugador como conectado o desconectado (usado por los eventos de Socket.IO).
-   * Si se desconecta en su turno durante una partida activa, pasa el turno automáticamente
-   * al siguiente jugador conectado para evitar bloqueos.
    * @param {string} userId
    * @param {boolean} connected
    */
@@ -333,14 +324,12 @@ export class GameService extends EventEmitter {
       };
 
       if (!connected) {
-        // Si era el turno del jugador desconectado, pasar turno automáticamente
         if (this.state.currentTurnIndex === index) {
           this.state.consecutiveSixes = 0;
           this.state.validMoves = [];
           this.advanceTurn();
         }
       } else {
-        // Si el titular actual del turno está desconectado o abandonó, ceder el turno al que reconectó
         const currentHolder =
           this.state.currentTurnIndex !== null
             ? this.state.players[this.state.currentTurnIndex]
@@ -360,10 +349,31 @@ export class GameService extends EventEmitter {
   }
 
   /**
-   * Inicia la partida (función exclusiva de administrador).
-   * Requiere entre 2 y 4 jugadores en sala de espera.
+   * Inicia una partida nueva (desde "waiting") o reanuda una partida pausada (desde "stopped").
    */
   startGame() {
+    // Reanudar partida pausada conservando fichas, turnos, fase del dado y puntajes
+    if (this.state.status === GAME_STATUS.STOPPED) {
+      this.state.status = GAME_STATUS.PLAYING;
+      this.state.turnPhase = this.state.pausedTurnPhase || TURN_PHASE.ROLL;
+      this.state.validMoves = Array.isArray(this.state.pausedValidMoves)
+        ? [...this.state.pausedValidMoves]
+        : [];
+      this.state.pausedTurnPhase = null;
+      this.state.pausedValidMoves = [];
+      this.state.endedAt = null;
+      this.state.lastAction = {
+        type: 'game_resumed',
+        matchId: this.state.matchId,
+        timestamp: new Date().toISOString()
+      };
+
+      const snapshot = this.getState();
+      this.emit('gameStarted', snapshot);
+      this.emit('stateChanged', snapshot);
+      return snapshot;
+    }
+
     if (this.state.status !== GAME_STATUS.WAITING) {
       throw new ApiError(
         409,
@@ -384,6 +394,8 @@ export class GameService extends EventEmitter {
     this.state.status = GAME_STATUS.PLAYING;
     this.state.currentTurnIndex = 0;
     this.state.turnPhase = TURN_PHASE.ROLL;
+    this.state.pausedTurnPhase = null;
+    this.state.pausedValidMoves = [];
     this.state.lastDiceValue = null;
     this.state.validMoves = [];
     this.state.consecutiveSixes = 0;
@@ -413,14 +425,19 @@ export class GameService extends EventEmitter {
   }
 
   /**
-   * Detiene la partida activa (función exclusiva de administrador).
-   * Por defecto guarda el registro parcial de puntajes en data/scores.json.
+   * Detiene/pausa la partida activa conservando el estado del turno para poder reanudarla.
    * @param {{ saveScore?: boolean, reason?: string }} [options]
    */
-  async stopGame({ saveScore = true, reason = 'Detenida por el administrador' } = {}) {
+  async stopGame({ saveScore = false, reason = 'Detenida por el administrador' } = {}) {
     if (this.state.status !== GAME_STATUS.PLAYING) {
       throw new ApiError(409, 'No hay una partida activa en curso para detener', 'GAME_NOT_PLAYING');
     }
+
+    // Respaldar la fase y movimientos válidos actuales antes de pausar
+    this.state.pausedTurnPhase = this.state.turnPhase;
+    this.state.pausedValidMoves = Array.isArray(this.state.validMoves)
+      ? [...this.state.validMoves]
+      : [];
 
     this.state.status = GAME_STATUS.STOPPED;
     this.state.endedAt = new Date().toISOString();
@@ -497,7 +514,6 @@ export class GameService extends EventEmitter {
       this.state.consecutiveSixes = 0;
     }
 
-    // Regla de tres 6 consecutivos: pierde el turno automáticamente
     if (isThreeSixesPenalty(this.state.consecutiveSixes)) {
       this.state.consecutiveSixes = 0;
       this.state.validMoves = [];
@@ -527,7 +543,6 @@ export class GameService extends EventEmitter {
 
     const validMoves = getValidMoves(currentPlayer, diceValue);
 
-    // Si no existen movimientos posibles, el servidor cede el turno automáticamente
     if (validMoves.length === 0) {
       this.state.consecutiveSixes = 0;
       this.state.validMoves = [];
@@ -555,7 +570,6 @@ export class GameService extends EventEmitter {
       return { ...rollEvent, state: snapshot };
     }
 
-    // Hay al menos un movimiento válido: espera que el jugador elija ficha
     this.state.turnPhase = TURN_PHASE.MOVE;
     this.state.validMoves = validMoves;
 
@@ -689,7 +703,6 @@ export class GameService extends EventEmitter {
 
   /**
    * Avanza el turno al siguiente jugador activo y conectado en orden horario.
-   * Salta jugadores que abandonaron (`left: true`) o están desconectados (`connected: false`).
    */
   advanceTurn() {
     const total = this.state.players.length;
@@ -701,7 +714,6 @@ export class GameService extends EventEmitter {
 
     const startIdx = this.state.currentTurnIndex ?? -1;
 
-    // 1. Preferir el siguiente jugador activo y conectado
     for (let step = 1; step <= total; step++) {
       const idx = (startIdx + step) % total;
       const candidate = this.state.players[idx];
@@ -712,7 +724,6 @@ export class GameService extends EventEmitter {
       }
     }
 
-    // 2. Fallback: si todos los jugadores activos están temporalmente desconectados
     for (let step = 1; step <= total; step++) {
       const idx = (startIdx + step) % total;
       const candidate = this.state.players[idx];

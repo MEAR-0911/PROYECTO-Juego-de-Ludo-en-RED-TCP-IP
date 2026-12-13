@@ -1,0 +1,349 @@
+/* =========================================================
+   TABLERO CLÁSICO DE LUDO 15x15 Y DADO 3D (LUDO LINK)
+   ========================================================= */
+
+:root {
+  --ludo-red: #ef4444;
+  --ludo-red-deep: #dc2626;
+  --ludo-blue: #3b82f6;
+  --ludo-blue-deep: #2563eb;
+  --ludo-yellow: #facc15;
+  --ludo-yellow-deep: #eab308;
+  --ludo-green: #22c55e;
+  --ludo-green-deep: #16a34a;
+}
+
+.board-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  padding: 4px 0;
+}
+
+.ludo-board {
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  grid-template-rows: repeat(15, 1fr);
+  width: 100%;
+  max-width: min(650px, 70vh);
+  aspect-ratio: 1 / 1;
+  border: 2px solid #0f172a;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* Cuadrantes base con recuadro blanco de bordes circulares */
+.base-yard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13.5%;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid #0f172a;
+}
+
+.yard-blue   { grid-row: 1 / 7;   grid-column: 1 / 7;   background: var(--ludo-blue); }
+.yard-yellow { grid-row: 1 / 7;   grid-column: 10 / 16; background: var(--ludo-yellow); }
+.yard-red    { grid-row: 10 / 16; grid-column: 1 / 7;   background: var(--ludo-red); }
+.yard-green  { grid-row: 10 / 16; grid-column: 10 / 16; background: var(--ludo-green); }
+
+.base-yard-inner {
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  border-radius: 22%;
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+/* Centro META con 4 triángulos de colores */
+.center-goal-triangles {
+  grid-row: 7 / 10;
+  grid-column: 7 / 10;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid #0f172a;
+  background:
+    linear-gradient(45deg, transparent 49.2%, #0f172a 49.2%, #0f172a 50.8%, transparent 50.8%),
+    linear-gradient(-45deg, transparent 49.2%, #0f172a 49.2%, #0f172a 50.8%, transparent 50.8%),
+    conic-gradient(
+      from -45deg,
+      var(--ludo-yellow) 0deg 90deg,
+      var(--ludo-green) 90deg 180deg,
+      var(--ludo-red) 180deg 270deg,
+      var(--ludo-blue) 270deg 360deg
+    );
+}
+
+/* Celdas de la cuadrícula con líneas finas de color negro */
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  z-index: 2;
+}
+
+.cell.track {
+  background: #ffffff;
+  border: 1px solid #0f172a;
+}
+
+.cell.start-red,
+.cell.home-red {
+  background: var(--ludo-red);
+  border: 1px solid #0f172a;
+}
+
+.cell.start-blue,
+.cell.home-blue {
+  background: var(--ludo-blue);
+  border: 1px solid #0f172a;
+}
+
+.cell.start-yellow,
+.cell.home-yellow {
+  background: var(--ludo-yellow);
+  border: 1px solid #0f172a;
+}
+
+.cell.start-green,
+.cell.home-green {
+  background: var(--ludo-green);
+  border: 1px solid #0f172a;
+}
+
+.cell.base-red,
+.cell.base-blue,
+.cell.base-yellow,
+.cell.base-green {
+  background: transparent;
+  border: none;
+}
+
+/* Círculos de color dentro del recuadro blanco de cada base */
+.cell.base-slot {
+  border-radius: 50%;
+  margin: 14%;
+  border: 2px solid rgba(15, 23, 42, 0.18);
+}
+
+.cell.slot-red    { background: var(--ludo-red); }
+.cell.slot-blue   { background: var(--ludo-blue); }
+.cell.slot-yellow { background: var(--ludo-yellow); }
+.cell.slot-green  { background: var(--ludo-green); }
+
+.cell.center {
+  background: transparent;
+  border: none;
+}
+
+/* Estrellas amarillas en zonas seguras y flechas de entrada a meta */
+.cell-decor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.safe-star-icon {
+  width: 66%;
+  height: 66%;
+  fill: #facc15;
+  stroke: #0f172a;
+  stroke-width: 1.7;
+}
+
+.entry-arrow-icon {
+  width: 68%;
+  height: 68%;
+}
+
+.arrow-red    { color: var(--ludo-red); }
+.arrow-blue   { color: var(--ludo-blue); }
+.arrow-yellow { color: var(--ludo-yellow-deep); }
+.arrow-green  { color: var(--ludo-green); }
+
+/* Fichas de jugadores */
+.token-dot {
+  width: 68%;
+  height: 68%;
+  max-width: 24px;
+  max-height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #ffffff;
+  border: 2px solid #0f172a;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.38), inset 0 2px 3px rgba(255, 255, 255, 0.45);
+  z-index: 3;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.cell.multi-token .token-dot {
+  width: 44%;
+  height: 44%;
+  font-size: 0.56rem;
+}
+
+.token-dot.red    { background: var(--ludo-red-deep); }
+.token-dot.blue   { background: var(--ludo-blue-deep); }
+.token-dot.yellow { background: var(--ludo-yellow); color: #0f172a; }
+.token-dot.green  { background: var(--ludo-green-deep); }
+
+.token-dot.movable {
+  cursor: pointer;
+  outline: 3px solid #ffffff;
+  transform: scale(1.22);
+  animation: pulseMovableToken 1.1s infinite ease-in-out;
+  z-index: 5;
+}
+
+.token-dot.movable:hover {
+  transform: scale(1.34);
+}
+
+@keyframes pulseMovableToken {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 14px rgba(56, 189, 248, 0.95); }
+  50%      { box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.6), 0 0 22px rgba(255, 255, 255, 1); }
+}
+
+/* =========================================================
+   DADO 3D INTERACTIVO Y ANIMADO
+   ========================================================= */
+
+.dice-stage-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px 20px;
+  min-height: 158px;
+  text-align: center;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.dice-stage-card.my-turn-ready {
+  border-color: #6366f1;
+  box-shadow: 0 0 26px rgba(99, 102, 241, 0.28);
+}
+
+.dice-scene {
+  width: 78px;
+  height: 78px;
+  perspective: 420px;
+  user-select: none;
+}
+
+.dice-cube {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(-22deg) rotateY(32deg);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dice-cube.rolling {
+  animation: diceSpin3D 0.45s linear infinite;
+}
+
+@keyframes diceSpin3D {
+  0%   { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+  50%  { transform: rotateX(190deg) rotateY(220deg) rotateZ(90deg); }
+  100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(180deg); }
+}
+
+.dice-face {
+  position: absolute;
+  width: 78px;
+  height: 78px;
+  border-radius: 14px;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  backface-visibility: hidden;
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Estado inactivo (no es tu turno): color gris */
+.dice-stage-card.inactive .dice-face {
+  background: linear-gradient(145deg, #475569, #334155);
+  border: 2px solid #64748b;
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, 0.12);
+}
+
+.dice-stage-card.inactive .pip {
+  background: #94a3b8;
+}
+
+/* Estado activo (tu turno para lanzar): iluminado y clickeable */
+.dice-stage-card.my-turn-ready .dice-scene {
+  cursor: pointer;
+}
+
+.dice-stage-card.my-turn-ready .dice-face {
+  background: linear-gradient(145deg, #ffffff, #e0e7ff);
+  border: 2px solid #818cf8;
+  box-shadow: 0 0 22px rgba(99, 102, 241, 0.75), inset 0 2px 6px rgba(255, 255, 255, 0.9);
+}
+
+.dice-stage-card.my-turn-ready .pip {
+  background: #312e81;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.dice-stage-card.my-turn-ready .dice-scene:hover .dice-cube:not(.rolling) {
+  scale: 1.07;
+}
+
+/* Posiciones 3D de cada cara del cubo (78px / 2 = 39px) */
+.face-1 { transform: rotateY(0deg) translateZ(39px); }
+.face-6 { transform: rotateY(180deg) translateZ(39px); }
+.face-2 { transform: rotateY(90deg) translateZ(39px); }
+.face-5 { transform: rotateY(-90deg) translateZ(39px); }
+.face-3 { transform: rotateX(90deg) translateZ(39px); }
+.face-4 { transform: rotateX(-90deg) translateZ(39px); }
+
+.pip {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  transition: background 0.25s ease;
+}
+
+.pip-center { grid-area: 2 / 2; }
+.pip-tl     { grid-area: 1 / 1; }
+.pip-tr     { grid-area: 1 / 3; }
+.pip-ml     { grid-area: 2 / 1; }
+.pip-mr     { grid-area: 2 / 3; }
+.pip-bl     { grid-area: 3 / 1; }
+.pip-br     { grid-area: 3 / 3; }
+
+.dice-prompt-msg {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #38bdf8;
+  min-height: 22px;
+  margin: 0;
+  transition: opacity 0.2s ease;
+}
+
+.dice-prompt-msg.hidden-prompt {
+  opacity: 0;
+  visibility: hidden;
+}
