@@ -151,8 +151,8 @@
           </select>
           <button id="btnJoin" class="btn btn-sm btn-ok">Unirse a Sala</button>
           <button id="btnLeave" class="btn btn-sm btn-danger" disabled>Salir de Sala</button>
-          <button id="btnToggleSocket" class="btn btn-sm btn-ghost">Desconectar Socket</button>
-          <button id="btnSync" class="btn btn-sm btn-ghost">Sincronizar</button>
+          <button id="btnToggleSocket" class="btn btn-sm btn-ghost" title="Desconecta o reconecta tu enlace con la partida sin cerrar sesión">Desconectar Red</button>
+          <button id="btnSync" class="btn btn-sm btn-ghost" title="Vuelve a pedir al servidor el estado actual del tablero y los turnos">Actualizar Tablero</button>
           <button id="btnLogout" class="btn btn-sm btn-ghost">Cerrar Sesión</button>
         </div>
       </div>
@@ -762,7 +762,7 @@
         const transport = socket.io?.engine?.transport?.name || 'tcp';
         pill.className = 'status-pill ok';
         statusText.textContent = `Conectado (${transport})`;
-        document.getElementById('btnToggleSocket').textContent = 'Desconectar Socket';
+        document.getElementById('btnToggleSocket').textContent = 'Desconectar Red';
         render();
       });
 
@@ -776,8 +776,8 @@
       socket.on('disconnect', () => {
         clientApp.connected = false;
         pill.className = 'status-pill err';
-        statusText.textContent = 'Socket Desconectado';
-        document.getElementById('btnToggleSocket').textContent = 'Reconectar Socket';
+        statusText.textContent = 'Sin enlace de red';
+        document.getElementById('btnToggleSocket').textContent = 'Reconectar Red';
         render();
       });
 

@@ -2,10 +2,14 @@
   "name": "ludo-tcp-desktop",
   "version": "1.0.0",
   "description": "Aplicación de escritorio Cliente-Servidor para Ludo en Red TCP/IP",
+  "author": "Manuel Antias, Aarón Bastardo, Sofia Moreno",
   "main": "main.js",
   "scripts": {
     "start:server": "electron . --mode=server",
-    "start:client": "electron . --mode=client"
+    "start:client": "electron . --mode=client",
+    "build:server": "electron-builder --win --config electron-builder.server.json",
+    "build:client": "electron-builder --win --config electron-builder.client.json",
+    "build:all": "npm run build:server && npm run build:client"
   },
   "devDependencies": {
     "electron": "^33.4.11",

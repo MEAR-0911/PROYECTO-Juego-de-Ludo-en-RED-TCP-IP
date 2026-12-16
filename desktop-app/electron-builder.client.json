@@ -1,0 +1,45 @@
+{
+  "appId": "com.ucab.ludolink.client",
+  "productName": "LUDO LINK Jugador",
+  "electronDist": "node_modules/electron/dist",
+  "extraMetadata": {
+    "ludoMode": "client"
+  },
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "package.json",
+    "src/client/**/*",
+    "src/shared/**/*"
+  ],
+  "win": {
+    "icon": "src/shared/logo-ludo-link.png",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "LUDO LINK Jugador",
+    "include": "build/installer-client.nsh",
+    "artifactName": "LUDO-LINK-Jugador-Setup-${version}.${ext}"
+  },
+  "portable": {
+    "artifactName": "LUDO-LINK-Jugador-Portable-${version}.${ext}"
+  }
+}

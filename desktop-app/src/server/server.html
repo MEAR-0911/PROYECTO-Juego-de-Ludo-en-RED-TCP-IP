@@ -9,65 +9,65 @@
 </head>
 <body>
   <!-- PANTALLA DE PRESENTACIÓN INICIAL (SOLO AL ABRIR LA APP) -->
-<div id="appSplashOverlay" class="app-splash-overlay" role="status" aria-live="polite">
-  <div class="splash-logo-stage">
-    <div class="splash-glow-aura"></div>
-    <img src="../shared/logo-ludo-link.png" alt="LUDO LINK" class="splash-logo-img" />
-    <div class="splash-ground-glow"></div>
-  </div>
-  <div class="splash-loader-box">
-    <div class="splash-progress-track">
-      <div id="splashProgressFill" class="splash-progress-fill"></div>
+  <div id="appSplashOverlay" class="app-splash-overlay" role="status" aria-live="polite">
+    <div class="splash-logo-stage">
+      <div class="splash-glow-aura"></div>
+      <img src="../shared/logo-ludo-link.png" alt="LUDO LINK" class="splash-logo-img" />
+      <div class="splash-ground-glow"></div>
     </div>
-    <div class="splash-status-row">
-      <span id="splashStatusText">Iniciando LUDO LINK...</span>
-      <span id="splashPercentText">0%</span>
+    <div class="splash-loader-box">
+      <div class="splash-progress-track">
+        <div id="splashProgressFill" class="splash-progress-fill"></div>
+      </div>
+      <div class="splash-status-row">
+        <span id="splashStatusText">Iniciando LUDO LINK...</span>
+        <span id="splashPercentText">0%</span>
+      </div>
     </div>
   </div>
-</div>
 
-<script>
-  (function initStartupSplash() {
-    const overlay = document.getElementById('appSplashOverlay');
-    const fill = document.getElementById('splashProgressFill');
-    const statusTxt = document.getElementById('splashStatusText');
-    const percentTxt = document.getElementById('splashPercentText');
-    if (!overlay || !fill) return;
+  <script>
+    (function initStartupSplash() {
+      const overlay = document.getElementById('appSplashOverlay');
+      const fill = document.getElementById('splashProgressFill');
+      const statusTxt = document.getElementById('splashStatusText');
+      const percentTxt = document.getElementById('splashPercentText');
+      if (!overlay || !fill) return;
 
-    const DURATION_MS = 5400; // 5.4 segundos
-    const startTime = performance.now();
+      const DURATION_MS = 5400; // 5.4 segundos
+      const startTime = performance.now();
 
-    function updateSplash(now) {
-      const elapsed = now - startTime;
-      const rawRatio = Math.min(1, elapsed / DURATION_MS);
-      // Curva suave con ligera aceleración al final
-      const eased = rawRatio < 0.85
-        ? (rawRatio / 0.85) * 0.88
-        : 0.88 + ((rawRatio - 0.85) / 0.15) * 0.12;
-      const pct = Math.min(100, Math.round(eased * 100));
+      function updateSplash(now) {
+        const elapsed = now - startTime;
+        const rawRatio = Math.min(1, elapsed / DURATION_MS);
+        const eased = rawRatio < 0.85
+          ? (rawRatio / 0.85) * 0.88
+          : 0.88 + ((rawRatio - 0.85) / 0.15) * 0.12;
+        const pct = Math.min(100, Math.round(eased * 100));
 
-      fill.style.width = `${pct}%`;
-      if (percentTxt) percentTxt.textContent = `${pct}%`;
+        fill.style.width = `${pct}%`;
+        if (percentTxt) percentTxt.textContent = `${pct}%`;
 
-      if (statusTxt) {
-        if (pct < 35) statusTxt.textContent = 'Cargando entorno de juego...';
-        else if (pct < 75) statusTxt.textContent = 'Preparando tablero y red local...';
-        else if (pct < 100) statusTxt.textContent = '¡Todo listo!';
+        if (statusTxt) {
+          if (pct < 35) statusTxt.textContent = 'Cargando entorno de juego...';
+          else if (pct < 75) statusTxt.textContent = 'Preparando tablero y red local...';
+          else if (pct < 100) statusTxt.textContent = '¡Todo listo!';
+        }
+
+        if (rawRatio < 1) {
+          requestAnimationFrame(updateSplash);
+        } else {
+          setTimeout(() => {
+            overlay.classList.add('splash-fade-out');
+            setTimeout(() => overlay.remove(), 650);
+          }, 180);
+        }
       }
 
-      if (rawRatio < 1) {
-        requestAnimationFrame(updateSplash);
-      } else {
-        setTimeout(() => {
-          overlay.classList.add('splash-fade-out');
-          setTimeout(() => overlay.remove(), 650);
-        }, 180);
-      }
-    }
+      requestAnimationFrame(updateSplash);
+    })();
+  </script>
 
-    requestAnimationFrame(updateSplash);
-  })();
-</script>
   <div class="cursor-glow" id="cursorGlow"></div>
 
   <header class="floating-header">
@@ -85,7 +85,6 @@
         <span class="status-dot"></span>
         <span id="socketStatusText">Monitor: OFF</span>
       </div>
-      <button id="simBtn" class="btn btn-ghost" title="Abrir modo de prueba local">Simulador 3-Jugadores</button>
       <button id="themeToggle" class="btn btn-ghost">☀️ Claro</button>
     </div>
   </header>
@@ -202,6 +201,7 @@
               <button type="submit" class="btn btn-primary btn-sm" style="width: 100%; padding: 9px;">+ Crear</button>
             </div>
           </form>
+          <div id="createUserFeedback" class="feedback-msg"></div>
         </div>
 
         <div class="panel-box">
@@ -347,10 +347,6 @@
         localStorage.setItem('ludo-theme', 'light');
         toggleBtn.textContent = '🌙 Índigo';
       }
-    });
-
-    document.getElementById('simBtn').addEventListener('click', () => {
-      window.open(`${BACKEND_LOCAL_URL}/index.html`, '_blank', 'width=1280,height=840');
     });
 
     function showAdminToast(message, variant = 'green', durationMs = 3200) {
@@ -757,7 +753,13 @@
     async function loadUsers() {
       const res = await api('GET', '/api/users');
       if (!res.ok) return;
-      const users = res.json.data.users || [];
+      const rawUsers = res.json.data.users || [];
+
+      // Separar por rol e invertir cada grupo (último registrado arriba)
+      const admins = rawUsers.filter((u) => u.rol === 'admin').reverse();
+      const players = rawUsers.filter((u) => u.rol !== 'admin').reverse();
+      const users = [...admins, ...players];
+
       const tbody = document.getElementById('usersBody');
       if (!users.length) {
         tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted);">Sin usuarios</td></tr>';
@@ -946,18 +948,71 @@
       }
     });
 
+    const uLoginInput = document.getElementById('uLogin');
+    const createUserFeedbackEl = document.getElementById('createUserFeedback');
+    let createUserFeedbackTimer = null;
+
+    function setCreateUserFeedback(msg, type = 'info') {
+      if (createUserFeedbackTimer) {
+        clearTimeout(createUserFeedbackTimer);
+        createUserFeedbackTimer = null;
+      }
+      createUserFeedbackEl.textContent = msg;
+      createUserFeedbackEl.className = 'feedback-msg' + (type !== 'info' ? ` ${type}` : '');
+    }
+
+    uLoginInput.addEventListener('input', () => {
+      uLoginInput.classList.remove('is-invalid');
+      if (createUserFeedbackEl.classList.contains('error')) {
+        setCreateUserFeedback('');
+      }
+    });
+
     document.getElementById('createUserForm').onsubmit = async (e) => {
       e.preventDefault();
+      uLoginInput.classList.remove('is-invalid');
+      setCreateUserFeedback('');
+
+      const loginVal = uLoginInput.value.trim();
+
       const res = await api('POST', '/api/users', {
         nombre: document.getElementById('uNombre').value.trim(),
         apellido: document.getElementById('uApellido').value.trim(),
-        login: document.getElementById('uLogin').value.trim(),
+        login: loginVal,
         clave: document.getElementById('uClave').value,
         rol: document.getElementById('uRol').value
       });
+
       if (res.ok) {
         document.getElementById('createUserForm').reset();
+        setCreateUserFeedback(`Usuario "${loginVal}" registrado correctamente.`, 'ok');
+        createUserFeedbackTimer = setTimeout(() => setCreateUserFeedback(''), 3000);
         loadUsers();
+        return;
+      }
+
+      const errCode = String(res.json?.error?.code || '').toUpperCase();
+      const errMsgRaw = String(res.json?.error?.message || '');
+      const isDuplicateUser =
+        res.status === 409 ||
+        errCode.includes('EXIST') ||
+        errCode.includes('DUPLICATE') ||
+        errCode.includes('TAKEN') ||
+        /existe|en uso|duplicad|registrad|already|taken/i.test(errMsgRaw);
+
+      if (isDuplicateUser) {
+        uLoginInput.classList.add('is-invalid');
+        uLoginInput.focus();
+        uLoginInput.select();
+        setCreateUserFeedback(
+          `El nombre de usuario "${loginVal}" ya está en uso. Prueba con otro.`,
+          'error'
+        );
+      } else {
+        setCreateUserFeedback(
+          errMsgRaw || 'No se pudo registrar el usuario. Verifica los datos.',
+          'error'
+        );
       }
     };
 

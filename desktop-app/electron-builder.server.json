@@ -1,0 +1,57 @@
+{
+  "appId": "com.ucab.ludolink.server",
+  "productName": "LUDO LINK Servidor",
+  "electronDist": "node_modules/electron/dist",
+  "extraMetadata": {
+    "ludoMode": "server"
+  },
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "package.json",
+    "src/server/**/*",
+    "src/shared/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "../backend",
+      "to": "backend",
+      "filter": [
+        "**/*",
+        "!public/**",
+        "!tests/**",
+        "!*.md"
+      ]
+    }
+  ],
+  "win": {
+    "icon": "src/shared/logo-ludo-link.png",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "LUDO LINK Servidor",
+    "include": "build/installer-server.nsh",
+    "artifactName": "LUDO-LINK-Servidor-Setup-${version}.${ext}"
+  },
+  "portable": {
+    "artifactName": "LUDO-LINK-Servidor-Portable-${version}.${ext}"
+  }
+}

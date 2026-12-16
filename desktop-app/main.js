@@ -3,18 +3,24 @@ const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const pkg = require('./package.json');
 
 const APP_ICON_PATH = path.join(__dirname, 'src', 'shared', 'logo-ludo-link.png');
 const BACKEND_ENTRY_FILE = path.join('src', 'server.js');
 
-if (process.platform === 'win32') {
-    app.setAppUserModelId('com.ucab.ludolink');
-}
-
 function getAppMode() {
     const modeArg = process.argv.find((arg) => arg.startsWith('--mode='));
     if (modeArg) return modeArg.split('=')[1];
-    return process.env.LUDO_MODE || 'client';
+    if (process.env.LUDO_MODE) return process.env.LUDO_MODE;
+    if (pkg.ludoMode) return pkg.ludoMode;
+    return 'client';
+}
+
+if (process.platform === 'win32') {
+    const mode = getAppMode();
+    app.setAppUserModelId(
+        mode === 'server' ? 'com.ucab.ludolink.server' : 'com.ucab.ludolink.client'
+    );
 }
 
 function getLocalIPv4Addresses() {
