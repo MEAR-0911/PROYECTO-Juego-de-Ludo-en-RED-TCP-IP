@@ -14,7 +14,7 @@
     "preload.js",
     "package.json",
     "src/client/**/*",
-    "src/shared/**/*"
+    "src/shared /**/*"
   ],
   "win": {
     "icon": "src/shared/logo-ludo-link.png",
