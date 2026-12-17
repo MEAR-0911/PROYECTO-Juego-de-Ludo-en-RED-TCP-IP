@@ -322,7 +322,8 @@
       gameState: null,
       matchStartedAt: null,
       confettiAnimId: null,
-      toastTimer: null
+      toastTimer: null,
+      victoryShown: false
     };
 
     document.addEventListener('mousemove', (e) => {
@@ -550,7 +551,9 @@
       const imgEl = document.getElementById('adminVictoryImage');
 
       const color = winner?.color || 'red';
-      const playerObj = gs?.players?.find((p) => p.userId === winner?.userId || p.color === color);
+      const playerObj = winner
+        ? gs?.players?.find((p) => (winner.userId && p.userId === winner.userId) || (winner.color && p.color === winner.color))
+        : null;
       const winnerName = (playerObj?.nombre || winner?.login || 'JUGADOR').toUpperCase();
 
       titleEl.innerHTML = `FELICIDADES <strong class="p-name p-color-${escapeHtml(color)}">${escapeHtml(winnerName)}</strong> USTED ES EL CAMPEÓN DEL LUDO`;
@@ -574,6 +577,29 @@
     function closeMonitorVictoryModal() {
       document.getElementById('adminVictoryOverlay').classList.add('hidden');
       stopMonitorVictoryStreamers();
+    }
+
+    function triggerMonitorVictoryOnce(winner, gs) {
+      if (adminState.victoryShown) return;
+      adminState.victoryShown = true;
+
+      const stateObj = gs || adminState.gameState;
+      const winnerObj = winner
+        || stateObj?.winner
+        || adminState.gameState?.winner
+        || stateObj?.players?.find((p) => (p.tokensFinished ?? 0) >= 4)
+        || null;
+
+      log(`PARTIDA FINALIZADA — Ganador: ${winnerObj?.login || winnerObj?.nombre || 'Desconocido'}`, 'ok');
+
+      try {
+        window.LudoAudio?.playVictory();
+      } catch (err) {
+        console.error('Error al reproducir la fanfarrea de victoria:', err);
+      }
+
+      showMonitorVictoryModal(winnerObj, stateObj);
+      loadMatches();
     }
 
     document.getElementById('btnCloseAdminVictory').addEventListener('click', closeMonitorVictoryModal);
@@ -713,36 +739,54 @@
       });
 
       socket.on('game:state', (gs) => {
-        if (gs?.status === 'playing' && !adminState.matchStartedAt) {
-          adminState.matchStartedAt = gs.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
+        if (gs?.status === 'playing') {
+          if (!adminState.matchStartedAt) {
+            adminState.matchStartedAt = gs.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
+          }
+          if (adminState.victoryShown) {
+            adminState.victoryShown = false;
+            closeMonitorVictoryModal();
+          }
         }
         if (gs?.status === 'waiting') {
           adminState.matchStartedAt = null;
+          adminState.victoryShown = false;
           closeMonitorVictoryModal();
         }
         adminState.gameState = gs;
         renderGame();
+
+        if (gs?.status === 'finished') {
+          triggerMonitorVictoryOnce(gs.winner, gs);
+        }
       });
 
       socket.on('game:started', (gs) => {
         if (!adminState.matchStartedAt) {
           adminState.matchStartedAt = gs?.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
         }
+        adminState.victoryShown = false;
         closeMonitorVictoryModal();
         log('BROADCAST game:started', 'evt');
       });
 
       socket.on('game:diceRolled', (ev) => log(`DADO [${ev.login}] -> ${ev.diceValue}`, 'evt'));
-      socket.on('game:tokenMoved', (ev) => log(`MOV [${ev.login}] Ficha #${ev.tokenId} -> ${ev.to.zone}(${ev.to.progress})`, 'evt'));
+
+      socket.on('game:tokenMoved', (ev) => {
+        log(`MOV [${ev.login}] Ficha #${ev.tokenId} -> ${ev.to.zone}(${ev.to.progress})`, 'evt');
+        if (ev.state) {
+          adminState.gameState = ev.state;
+          renderGame();
+          if (ev.state.status === 'finished') {
+            triggerMonitorVictoryOnce(ev.state.winner, ev.state);
+          }
+        }
+      });
 
       socket.on('game:finished', (ev) => {
         if (ev.state) adminState.gameState = ev.state;
-        const winnerObj = ev.winner || adminState.gameState?.winner;
-        log(`PARTIDA FINALIZADA — Ganador: ${winnerObj?.login}`, 'ok');
-        window.LudoAudio?.playVictory();
-        showMonitorVictoryModal(winnerObj, ev.state || adminState.gameState);
         renderGame();
-        loadMatches();
+        triggerMonitorVictoryOnce(ev.winner || ev.state?.winner, ev.state || adminState.gameState);
       });
 
       socket.on('game:stopped', () => {
@@ -945,6 +989,9 @@
       if (stRes.ok) {
         adminState.gameState = stRes.json.data.state;
         renderGame();
+        if (adminState.gameState?.status === 'finished') {
+          triggerMonitorVictoryOnce(adminState.gameState.winner, adminState.gameState);
+        }
       }
     });
 
@@ -1023,6 +1070,7 @@
       if (res.ok) {
         adminState.gameState = res.json.data.state;
         adminState.matchStartedAt = Date.now();
+        adminState.victoryShown = false;
         closeMonitorVictoryModal();
         renderGame();
         showAdminToast('▶ La partida ha iniciado.', 'green');
@@ -1052,6 +1100,8 @@
         const res = await api('POST', '/api/game/start');
         if (res.ok) {
           adminState.gameState = res.json.data.state;
+          adminState.victoryShown = false;
+          closeMonitorVictoryModal();
           renderGame();
           showAdminToast('▶ La partida se ha reanudado.', 'green');
         } else {
@@ -1068,6 +1118,7 @@
       const res = await api('POST', '/api/game/reset', { keepPlayers: true });
       if (res.ok) {
         closeMonitorVictoryModal();
+        adminState.victoryShown = false;
         adminState.matchStartedAt = null;
         adminState.gameState = res.json.data.state;
         renderGame();
@@ -1085,6 +1136,7 @@
       const res = await api('POST', '/api/game/reset', { keepPlayers: false });
       if (res.ok) {
         closeMonitorVictoryModal();
+        adminState.victoryShown = false;
         adminState.matchStartedAt = null;
         adminState.gameState = res.json.data.state;
         renderGame();
@@ -1102,6 +1154,9 @@
       closeMonitorVictoryModal();
       adminState.token = null;
       adminState.adminUser = null;
+      adminState.gameState = null;
+      adminState.matchStartedAt = null;
+      adminState.victoryShown = false;
       document.getElementById('socketStatusPill').classList.add('hidden');
       document.getElementById('adminWorkspace').classList.add('hidden');
       document.getElementById('loginStage').classList.remove('hidden');

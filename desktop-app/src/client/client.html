@@ -9,65 +9,65 @@
 </head>
 <body>
   <!-- PANTALLA DE PRESENTACIÓN INICIAL (SOLO AL ABRIR LA APP) -->
-<div id="appSplashOverlay" class="app-splash-overlay" role="status" aria-live="polite">
-  <div class="splash-logo-stage">
-    <div class="splash-glow-aura"></div>
-    <img src="../shared/logo-ludo-link.png" alt="LUDO LINK" class="splash-logo-img" />
-    <div class="splash-ground-glow"></div>
-  </div>
-  <div class="splash-loader-box">
-    <div class="splash-progress-track">
-      <div id="splashProgressFill" class="splash-progress-fill"></div>
+  <div id="appSplashOverlay" class="app-splash-overlay" role="status" aria-live="polite">
+    <div class="splash-logo-stage">
+      <div class="splash-glow-aura"></div>
+      <img src="../shared/logo-ludo-link.png" alt="LUDO LINK" class="splash-logo-img" />
+      <div class="splash-ground-glow"></div>
     </div>
-    <div class="splash-status-row">
-      <span id="splashStatusText">Iniciando LUDO LINK...</span>
-      <span id="splashPercentText">0%</span>
+    <div class="splash-loader-box">
+      <div class="splash-progress-track">
+        <div id="splashProgressFill" class="splash-progress-fill"></div>
+      </div>
+      <div class="splash-status-row">
+        <span id="splashStatusText">Iniciando LUDO LINK...</span>
+        <span id="splashPercentText">0%</span>
+      </div>
     </div>
   </div>
-</div>
 
-<script>
-  (function initStartupSplash() {
-    const overlay = document.getElementById('appSplashOverlay');
-    const fill = document.getElementById('splashProgressFill');
-    const statusTxt = document.getElementById('splashStatusText');
-    const percentTxt = document.getElementById('splashPercentText');
-    if (!overlay || !fill) return;
+  <script>
+    (function initStartupSplash() {
+      const overlay = document.getElementById('appSplashOverlay');
+      const fill = document.getElementById('splashProgressFill');
+      const statusTxt = document.getElementById('splashStatusText');
+      const percentTxt = document.getElementById('splashPercentText');
+      if (!overlay || !fill) return;
 
-    const DURATION_MS = 5400; // 5.4 segundos
-    const startTime = performance.now();
+      const DURATION_MS = 5400; // 5.4 segundos
+      const startTime = performance.now();
 
-    function updateSplash(now) {
-      const elapsed = now - startTime;
-      const rawRatio = Math.min(1, elapsed / DURATION_MS);
-      // Curva suave con ligera aceleración al final
-      const eased = rawRatio < 0.85
-        ? (rawRatio / 0.85) * 0.88
-        : 0.88 + ((rawRatio - 0.85) / 0.15) * 0.12;
-      const pct = Math.min(100, Math.round(eased * 100));
+      function updateSplash(now) {
+        const elapsed = now - startTime;
+        const rawRatio = Math.min(1, elapsed / DURATION_MS);
+        // Curva suave con ligera aceleración al final
+        const eased = rawRatio < 0.85
+          ? (rawRatio / 0.85) * 0.88
+          : 0.88 + ((rawRatio - 0.85) / 0.15) * 0.12;
+        const pct = Math.min(100, Math.round(eased * 100));
 
-      fill.style.width = `${pct}%`;
-      if (percentTxt) percentTxt.textContent = `${pct}%`;
+        fill.style.width = `${pct}%`;
+        if (percentTxt) percentTxt.textContent = `${pct}%`;
 
-      if (statusTxt) {
-        if (pct < 35) statusTxt.textContent = 'Cargando entorno de juego...';
-        else if (pct < 75) statusTxt.textContent = 'Preparando tablero y red local...';
-        else if (pct < 100) statusTxt.textContent = '¡Todo listo!';
+        if (statusTxt) {
+          if (pct < 35) statusTxt.textContent = 'Cargando entorno de juego...';
+          else if (pct < 75) statusTxt.textContent = 'Preparando tablero y red local...';
+          else if (pct < 100) statusTxt.textContent = '¡Todo listo!';
+        }
+
+        if (rawRatio < 1) {
+          requestAnimationFrame(updateSplash);
+        } else {
+          setTimeout(() => {
+            overlay.classList.add('splash-fade-out');
+            setTimeout(() => overlay.remove(), 650);
+          }, 180);
+        }
       }
 
-      if (rawRatio < 1) {
-        requestAnimationFrame(updateSplash);
-      } else {
-        setTimeout(() => {
-          overlay.classList.add('splash-fade-out');
-          setTimeout(() => overlay.remove(), 650);
-        }, 180);
-      }
-    }
-
-    requestAnimationFrame(updateSplash);
-  })();
-</script>
+      requestAnimationFrame(updateSplash);
+    })();
+  </script>
   <div class="cursor-glow" id="cursorGlow"></div>
 
   <header class="floating-header">
@@ -356,7 +356,8 @@
       matchStartedAt: null,
       confettiAnimId: null,
       noticeTimer: null,
-      noticeMode: null
+      noticeMode: null,
+      victoryShown: false
     };
 
     document.addEventListener('mousemove', (e) => {
@@ -676,6 +677,29 @@
       stopVictoryStreamers();
     }
 
+    function triggerVictoryOnce(winner, gs) {
+      if (clientApp.victoryShown) return;
+      clientApp.victoryShown = true;
+
+      const stateObj = gs || clientApp.gameState;
+      const winnerObj = winner
+        || stateObj?.winner
+        || clientApp.gameState?.winner
+        || stateObj?.players?.find((p) => (p.tokensFinished ?? 0) >= 4)
+        || null;
+
+      try {
+        window.LudoAudio?.playVictory();
+      } catch (err) {
+        console.error('Error al reproducir la fanfarrea de victoria:', err);
+      }
+
+      const winnerHtml = formatColoredPlayer(winnerObj?.userId, winnerObj?.login, winnerObj?.color);
+      addHistoryMessage(`🏆 ¡${winnerHtml} ganó la partida!`);
+      refreshScores();
+      showVictoryModal(winnerObj, stateObj);
+    }
+
     document.getElementById('btnCloseVictory').addEventListener('click', closeVictoryModal);
     document.getElementById('victoryOverlay').addEventListener('click', (e) => {
       if (e.target.id === 'victoryOverlay') closeVictoryModal();
@@ -789,12 +813,14 @@
           if (!clientApp.matchStartedAt) {
             clientApp.matchStartedAt = gs.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
           }
+          clientApp.victoryShown = false;
           hideSystemNotice('pause');
           window.LudoAudio?.resumeAfterVictory();
         } else if (gs?.status === 'stopped') {
           showSystemNotice('pause');
         } else if (gs?.status === 'waiting') {
           clientApp.matchStartedAt = null;
+          clientApp.victoryShown = false;
           closeVictoryModal();
           hideSystemNotice('pause');
           window.LudoAudio?.resumeAfterVictory();
@@ -844,6 +870,10 @@
           setDiceVisualValue(gs.lastDiceValue);
         }
         render();
+
+        if (gs?.status === 'finished') {
+          triggerVictoryOnce(gs.winner, gs);
+        }
       });
 
       socket.on('game:started', (gs) => {
@@ -853,6 +883,7 @@
         if (!clientApp.matchStartedAt) {
           clientApp.matchStartedAt = gs?.startedAt ? new Date(gs.startedAt).getTime() : Date.now();
         }
+        clientApp.victoryShown = false;
         closeVictoryModal();
         hideSystemNotice();
         window.LudoAudio?.resumeAfterVictory();
@@ -928,6 +959,10 @@
         }
 
         render();
+
+        if (ev.state?.status === 'finished') {
+          triggerVictoryOnce(ev.state.winner, ev.state);
+        }
       });
 
       socket.on('game:finished', (ev) => {
@@ -935,14 +970,8 @@
           syncPlayerDirectory(ev.state);
           clientApp.gameState = ev.state;
         }
-        window.LudoAudio?.playVictory();
-
-        const winnerObj = ev.winner || ev.state?.winner;
-        const winnerHtml = formatColoredPlayer(winnerObj?.userId, winnerObj?.login, winnerObj?.color);
-        addHistoryMessage(`🏆 ¡${winnerHtml} ganó la partida!`);
         render();
-        refreshScores();
-        showVictoryModal(winnerObj, ev.state || clientApp.gameState);
+        triggerVictoryOnce(ev.winner || ev.state?.winner, ev.state || clientApp.gameState);
       });
 
       socket.on('game:stopped', (ev) => {
@@ -968,6 +997,9 @@
             syncPlayerDirectory(res.data.state);
             clientApp.gameState = res.data.state;
             render();
+            if (res.data.state.status === 'finished') {
+              triggerVictoryOnce(res.data.state.winner, res.data.state);
+            }
           }
           resolve(res);
         };
@@ -1237,6 +1269,7 @@
       clientApp.user = null;
       clientApp.gameState = null;
       clientApp.matchStartedAt = null;
+      clientApp.victoryShown = false;
       clientApp.knownRoomIds.clear();
       musicToggleBtn.classList.add('hidden');
       document.getElementById('gameWorkspace').classList.add('hidden');
